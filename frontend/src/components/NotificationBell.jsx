@@ -1,0 +1,29 @@
+import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNotifications } from '../api/hooks';
+import { api } from '../api/client';
+import { t } from '../i18n';
+
+export default function NotificationBell() {
+  const { data } = useNotifications(); const qc = useQueryClient(); const nav = useNavigate();
+  const [open, setOpen] = useState(false); const ref = useRef(null);
+  useEffect(() => { const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
+  const go = async (n) => { setOpen(false); if (!n.is_read) { await api(`/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {}); qc.invalidateQueries({ queryKey: ['notifications'] }); } if (n.link) nav(n.link); };
+  const unread = data?.unread ?? 0;
+  return (
+    <div style={{ position: 'relative' }} ref={ref}>
+      <button className="iconbtn" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">🔔</span>{unread > 0 && <span className="dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="glass menu" role="menu">
+          <div className="row row--between" style={{ padding: '4px 8px' }}><strong>{t('Notifications')}</strong>
+            {unread > 0 && <button className="link" onClick={async () => { await api('/notifications/read-all', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['notifications'] }); }}>{t('Mark all read')}</button>}</div>
+          {!data?.items?.length && <p className="mute" style={{ padding: 12 }}>{t('Nothing yet. We will tell you when something happens.')}</p>}
+          {data?.items?.map((n) => <button key={n.id} role="menuitem" className={`item${n.is_read ? '' : ' unread'}`} onClick={() => go(n)}>{n.message}<div className="mute small">{new Date(n.created_at.replace(' ', 'T') + 'Z').toLocaleString()}</div></button>)}
+        </div>
+      )}
+    </div>
+  );
+}

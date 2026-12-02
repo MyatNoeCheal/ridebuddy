@@ -1,0 +1,4 @@
+node_modules/
+dist/
+backend/config/config.php
+ridebuddy-private/

@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { authApi } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
+import { Button, Input, Select, OTPInput } from '../components/ui';
+import { t } from '../i18n';
+
+export default function AuthPage() {
+  const nav = useNavigate(); const { signIn } = useAuth();
+  const [mode, setMode] = useState('login');          // login | signup | otp | forgot | reset
+  const [f, setF] = useState({ account_type: 'adult', full_name: '', phone: '', password: '', birth_date: '', code: '', new_password: '', accept_terms: false });
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [fields, setFields] = useState({}); const [info, setInfo] = useState('');
+  const up = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  async function run(fn) {
+    setBusy(true); setErr(''); setFields({}); setInfo('');
+    try { await fn(); }
+    catch (e) {
+      setFields(e.fields ?? {}); setErr(e.message);
+      if (e.code === 'phone_not_verified') setMode('otp');
+    } finally { setBusy(false); }
+  }
+  const done = (d) => { signIn(d.token); nav('/home'); };
+
+  const submit = (e) => { e.preventDefault(); run(async () => {
+    if (mode === 'login') done(await authApi.login({ phone: f.phone, password: f.password }));
+    else if (mode === 'signup') { await authApi.register(f); setMode('otp'); }
+    else if (mode === 'otp') done(await authApi.verify({ phone: f.phone, code: f.code }));
+    else if (mode === 'forgot') { await authApi.requestOtp({ phone: f.phone, purpose: 'reset' }); setMode('reset'); }
+    else if (mode === 'reset') { await authApi.reset({ phone: f.phone, code: f.code, new_password: f.new_password }); setMode('login'); setInfo(t('auth.reset.done')); }
+  }); };
+
+  const showTabs = mode === 'login' || mode === 'signup';
+  return (
+    <main className="auth">
+      <section className="auth__story" aria-label="RideBuddy">
+        <h1>{t('auth.story.a')}<em>{t('auth.story.b')}</em>{t('auth.story.c')}</h1>
+        <p style={{ color: '#c3cde3', maxWidth: '40ch' }}>{t('auth.story.body')}</p>
+      </section>
+      <section className="auth__form">
+        <form className="auth__box" onSubmit={submit} noValidate>
+          {showTabs && (
+            <div className="tabs" role="tablist">
+              {['login', 'signup'].map((m) => (
+                <button type="button" key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setErr(''); setFields({}); }}>{t(`auth.${m}`)}</button>
+              ))}
+            </div>
+          )}
+          {info && <div className="alert" style={{ background: '#e8f6ec', color: 'var(--ok)' }} role="status">{info}</div>}
+          {err && <div className="alert" role="alert">{err}</div>}
+
+          {mode === 'signup' && <>
+            <Select id="type" label={t('auth.type')} value={f.account_type} onChange={up('account_type')}
+              options={[{ value: 'adult', label: t('auth.type.adult') }, { value: 'student', label: t('auth.type.student') }]} />
+            <Input id="name" label={t('auth.name')} value={f.full_name} onChange={up('full_name')} error={fields.full_name} autoComplete="name" />
+            <Input id="birth" type="date" label={t('auth.birth')} value={f.birth_date} onChange={up('birth_date')} error={fields.birth_date} />
+          </>}
+          {['login', 'signup', 'forgot'].includes(mode) &&
+            <Input id="phone" type="tel" label={t('auth.phone')} value={f.phone} onChange={up('phone')} error={fields.phone} autoComplete="tel" placeholder="09 …" />}
+          {['login', 'signup'].includes(mode) &&
+            <Input id="pw" type="password" label={t('auth.password')} value={f.password} onChange={up('password')} error={fields.password}
+              hint={mode === 'signup' ? t('auth.password.hint') : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />}
+
+          {['otp', 'reset'].includes(mode) && <>
+            <h2 style={{ fontSize: '1.5rem' }}>{mode === 'otp' ? t('auth.otp.title') : t('auth.reset.title')}</h2>
+            <p style={{ color: 'var(--mute)' }}>{t('auth.otp.sent', { phone: f.phone })}</p>
+            <OTPInput value={f.code} onChange={(v) => setF({ ...f, code: v })} />
+            {fields.code && <p className="err" role="alert" style={{ color: 'var(--danger)' }}>{fields.code}</p>}
+            {mode === 'reset' && <div style={{ marginTop: 16 }}><Input id="np" type="password" label={t('auth.reset.new')} value={f.new_password} onChange={up('new_password')} error={fields.new_password} autoComplete="new-password" /></div>}
+          </>}
+
+          {mode === 'signup' && <label className="row" style={{ marginBottom: 12, alignItems: 'flex-start', flexWrap: 'nowrap' }}><input type="checkbox" checked={f.accept_terms} onChange={(e) => setF({ ...f, accept_terms: e.target.checked })} aria-describedby="terms-err" /><span className="small">{t('I accept the terms and privacy notice.')}</span></label>}
+          {fields.accept_terms && <p id="terms-err" className="err" role="alert" style={{ color: 'var(--danger)' }}>{fields.accept_terms}</p>}
+          {mode === 'signup' && f.account_type === 'student' && <p className="mute small">{t('Student accounts are for ages 18–20. If your child is under 18, a parent adds them from the parent account.')}</p>}
+          <Button size="lg" loading={busy} style={{ width: '100%', marginTop: 8 }} type="submit">
+            {{ login: t('auth.submit.login'), signup: t('auth.submit.signup'), otp: t('auth.otp.verify'), forgot: t('auth.reset.send'), reset: t('auth.reset.submit') }[mode]}
+          </Button>
+          {mode === 'login' && <button type="button" className="link" onClick={() => setMode('forgot')}>{t('auth.forgot')}</button>}
+          {['forgot', 'reset', 'otp'].includes(mode) && <button type="button" className="link" onClick={() => setMode('login')}>{t('auth.back')}</button>}
+        </form>
+      </section>
+    </main>
+  );
+}

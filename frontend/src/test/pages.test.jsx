@@ -1,0 +1,39 @@
+// Renders every main screen against the real API (run the PHP server + seeded DB first). See README → Testing.
+import { describe, it, expect, beforeAll } from 'vitest';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import App from '../App';
+import { AuthProvider } from '../auth/AuthContext';
+import { ToastProvider } from '../components/ui';
+import { tokenStore } from '../api/client';
+
+async function login(phone) {
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, password: 'Demo#2026pass' }) });
+  tokenStore.set((await r.json()).data.token);
+}
+function mount(path) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider></MemoryRouter></QueryClientProvider>);
+}
+const seen = async (re) => waitFor(() => expect(screen.getAllByText(re).length).toBeGreaterThan(0), { timeout: 8000 });
+
+describe('public pages', () => {
+  it('landing renders the headline and sections', async () => { mount('/'); await seen(/relax about/i); expect(screen.getByText(/Built around safety/i)).toBeTruthy(); expect(screen.getByText(/40,000 MMK/)).toBeTruthy(); cleanup(); });
+  it('login page', async () => { sessionStorage.clear(); mount('/login'); await seen(/calmer/i); cleanup(); });
+  it('private route redirects to login when signed out', async () => { sessionStorage.clear(); mount('/home'); await seen(/calmer/i); cleanup(); });
+  it('share link with bad token shows friendly message', async () => { mount('/s/' + 'a'.repeat(64)); await seen(/no longer active/i); cleanup(); });
+});
+describe('parent app (signed in as the demo driver-parent)', () => {
+  beforeAll(async () => { await login('09770000001'); });
+  it('home shows the selected child and journey', async () => { mount('/home'); await seen(/Maung/); await seen(/Home/); expect(screen.getByText('SOS')).toBeTruthy(); cleanup(); });
+  it('find a ride', async () => { mount('/find'); await seen(/Verified families nearby/i); await seen(/U Z\./); cleanup(); });
+  it('chat list', async () => { mount('/chat'); await seen(/U Z\./); cleanup(); });
+  it('group list + detail shows cost per child', async () => { mount('/group'); await seen(/Bahan Morning Run/); cleanup(); mount('/group/1'); await seen(/60,000 MMK/); await seen(/Driver rota/i); cleanup(); });
+  it('profile shows verification list and eligibility', async () => { mount('/profile'); await seen(/Driving licence/i); await seen(/You are verified to drive/i); cleanup(); });
+  it('children page', async () => { mount('/children'); await seen(/Maung Maung/); cleanup(); });
+  it('privacy page', async () => { mount('/privacy'); await seen(/Location sharing/i); cleanup(); });
+});
+describe('admin app', () => {
+  it('shows staff login', async () => { mount('/admin'); await seen(/RideBuddy staff/i); cleanup(); });
+});
