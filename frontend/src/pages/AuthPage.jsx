@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Input, Select, OTPInput } from '../components/ui';
 import { t } from '../i18n';
 
 export default function AuthPage() {
-  const nav = useNavigate(); const { signIn } = useAuth();
+  const nav = useNavigate(); const { signIn, user, loading } = useAuth();
   const [mode, setMode] = useState('login');          // login | signup | otp | forgot | reset
   const [f, setF] = useState({ account_type: 'adult', full_name: '', phone: '', password: '', birth_date: '', code: '', new_password: '', accept_terms: false });
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [fields, setFields] = useState({}); const [info, setInfo] = useState('');
   const up = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  if (loading) return null;
+  if (user) return <Navigate to="/home" replace />;
 
   async function run(fn) {
     setBusy(true); setErr(''); setFields({}); setInfo('');
