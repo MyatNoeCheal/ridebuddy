@@ -638,3 +638,22 @@ button,input,select,textarea{outline-color:var(--blue)}
 @media(prefers-reduced-transparency:reduce){
   .app__panel{background:rgba(255,255,255,.96);backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* Journey progress card */
+.journey{background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:24px;padding:22px;box-shadow:0 12px 30px rgba(15,23,42,.07)}
+.journey-head{display:flex;align-items:center;justify-content:space-between;gap:14px;color:#0f172a}
+.journey-head strong{font-size:1rem}
+.journey-status{flex:none;padding:7px 11px;border-radius:999px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.journey-status--arrived{background:#dcfce7;color:#166534}
+.journey-status--live{background:#dbeafe;color:#1d4ed8}
+.journey-status--idle{background:#f1f5f9;color:#475569}
+.journey-track{position:relative;height:10px;margin:34px 18px 0;border-radius:999px;background:#e2e8f0}
+.journey-track__fill{position:absolute;inset:0 auto 0 0;height:100%;border-radius:inherit;background:#2563eb;transition:width .8s ease}
+.journey-milestone{position:absolute;top:50%;z-index:1;width:12px;height:12px;border:2px solid #94a3b8;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+.journey-milestone--reached{border-color:#2563eb;background:#2563eb}
+.journey-car{position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:42px;height:42px;margin:0;border:3px solid #fff;border-radius:50%;background:#fb715f;color:#fff;box-shadow:0 4px 12px rgba(15,23,42,.2);transform:translate(-50%,-50%);transition:left .8s ease}
+.journey-car svg{width:23px;height:23px}
+.journey-stops{display:flex;justify-content:space-between;align-items:center;margin:24px 4px 0;color:#475569;font-size:.86rem}
+.journey-stops>span{display:inline-flex;align-items:center;gap:6px}
+.journey-stops svg{width:16px;height:16px;color:#334155}
+@media(max-width:520px){.journey{padding:18px}.journey-head{align-items:flex-start}.journey-head strong{max-width:58%;line-height:1.35}.journey-status{font-size:.7rem;padding:6px 8px}.journey-stops{font-size:.78rem;margin-top:24px}}

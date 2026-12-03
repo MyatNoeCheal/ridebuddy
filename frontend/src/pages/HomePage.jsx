@@ -96,11 +96,24 @@ export default function HomePage() {
 function Journey({ h }) {
   const tr = h.trip; const arrived = tr?.status === 'completed' || tr?.children?.[0]?.state === 'dropped_off'; const p = arrived ? 1 : (tr?.progress ?? 0);
   const label = arrived ? t('Arrived at school') : tr?.status === 'live' ? t('{n}% of the way to school', { n: Math.round(p * 100) }) : t('Not started');
+  const status = arrived ? t('Arrived · 100% complete') : tr?.status === 'live' ? t('{n}% complete', { n: Math.round(p * 100) }) : t('Not started');
   return (
     <section className="journey" aria-label={t('Journey')}>
-      <div className="row row--between"><strong>{h.school?.name ?? t('School')}</strong><span className="small" style={{ color: '#b9c5de' }}>{label}</span></div>
-      <div className="track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label={label}><span style={{ width: `${p * 100}%` }} /><span className="car" style={{ left: `${p * 100}%`, position: 'absolute', background: 'var(--coral)' }} aria-hidden="true">🚗</span></div>
-      <div className="stops"><span>🏠 {t('Home')}</span><span>{t('Pickup')}</span><span>🏫 {t('School')}</span></div>
+      <div className="journey-head"><strong>{h.school?.name ?? t('School')}</strong><span className={`journey-status ${arrived ? 'journey-status--arrived' : tr?.status === 'live' ? 'journey-status--live' : 'journey-status--idle'}`}>{status}</span></div>
+      <div className="journey-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label={label}>
+        <span className="journey-track__fill" style={{ width: `${p * 100}%` }} />
+        {[0, 50, 100].map((point) => <span key={point} className={`journey-milestone${p * 100 >= point ? ' journey-milestone--reached' : ''}`} style={{ left: `${point}%` }} aria-hidden="true" />)}
+        <span className="journey-car" style={{ left: `${p * 100}%` }} aria-hidden="true"><JourneyIcon name="car" /></span>
+      </div>
+      <div className="journey-stops"><span><JourneyIcon name="home" />{t('Home')}</span><span><JourneyIcon name="pickup" />{t('Pickup')}</span><span><JourneyIcon name="school" />{t('School')}</span></div>
     </section>
   );
+}
+
+function JourneyIcon({ name }) {
+  const common = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false };
+  if (name === 'home') return <svg {...common}><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></svg>;
+  if (name === 'school') return <svg {...common}><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M8 9h1m6 0h1m-8 4h1m6 0h1" /></svg>;
+  if (name === 'pickup') return <svg {...common}><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+  return <svg {...common}><path d="m5 11 1.7-5.1A2 2 0 0 1 8.6 4.5h6.8a2 2 0 0 1 1.9 1.4L19 11" /><path d="M3 11h18v7H3zM6 18v2m12-2v2M6 14h.01M18 14h.01" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></svg>;
 }
