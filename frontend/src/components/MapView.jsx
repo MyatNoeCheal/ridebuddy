@@ -13,11 +13,12 @@ function Fit({ points }) {
   return null;
 }
 /** Vehicle marker is coral only while live; an old position is grey, dashed-circled and labelled. */
-export default function MapView({ vehicle, live, school, home, summary }) {
+export default function MapView({ vehicle, live, school, home, summary, className = '', interactive = true }) {
   const pts = [vehicle, school, home].filter(Boolean).map((p) => [p.lat, p.lng]);
   return (
-    <div className="mapwrap" role="region" aria-label={t('Map of the journey')}>
-      <MapContainer center={pts[0] ?? [16.8409, 96.1735]} zoom={14} zoomControl={false} attributionControl>
+    <div className={`mapwrap ${className}`.trim()} role="region" aria-label={t('Map of the journey')} aria-hidden={!interactive}>
+      <MapContainer center={pts[0] ?? [16.8409, 96.1735]} zoom={14} zoomControl={false} attributionControl
+        dragging={interactive} scrollWheelZoom={interactive} doubleClickZoom={interactive} touchZoom={interactive} keyboard={interactive}>
         <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
         {school && <Marker position={[school.lat, school.lng]} icon={icons.school} keyboard={false} />}
         {home && <Marker position={[home.lat, home.lng]} icon={icons.home} keyboard={false} />}
