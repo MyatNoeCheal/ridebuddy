@@ -97,7 +97,7 @@ export default function AppLayout() {
           <span className="app__resize-grip" aria-hidden="true" />
         </div>}
         <header className={`topbar${accountActionsInPanel ? ' topbar--account-actions' : ''}`}>
-          <Link to="/home" className="brand">Ride<b>Buddy</b></Link>
+          <span className="brand">Ride<b>Buddy</b></span>
           <AppTabBar links={links} />
           <div className="row" style={{ gap: 10, position: 'relative' }}>
             {(isTrip || accountActionsInPanel) && accountActions}
