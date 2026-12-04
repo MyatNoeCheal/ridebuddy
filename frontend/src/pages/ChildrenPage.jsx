@@ -62,22 +62,21 @@ function ProofSheet({ child, onClose }) {
 }
 
 function ChildRow({ c }) {
-  const [open, setOpen] = useState(false); const [acct, setAcct] = useState(null); const [col, setCol] = useState({ full_name: '', phone: '', relationship: '' }); const toast = useToast(); const qc = useQueryClient();
-  return (<div className="card children-row"><Link to={`/children/${c.id}`} state={{ panelNavigation: true }} className="children-row__link" aria-label={t('View information for {name}', { name: c.full_name })} />
-    <div className="children-row__summary"><span className="children-avatar" aria-hidden="true">👤</span><div className="children-row__identity"><h3>{c.full_name}</h3><div className="mute small">{c.school_name || t('School not selected')} {c.grade && `· ${c.grade}`}</div>
-    <Badge tone={c.status === 'approved' ? 'ok' : c.status === 'rejected' ? 'danger' : 'warn'}>{c.status === 'approved' ? t('Linked') : c.status === 'rejected' ? t('Not approved') : t('Waiting for proof')}</Badge></div></div>
-    {c.decision_note && <p className="small" style={{ color: 'var(--danger)' }}>{c.decision_note}</p>}
-    {c.status !== 'approved' && c.proof_method !== 'adult_student_link' && <Button className="children-row__action" variant="ghost" onClick={() => setOpen(true)}>{t('Prove guardianship')}</Button>}
-    {c.status === 'approved' && c.is_minor && !c.has_account && <div className="children-row__action" style={{ marginTop: 10 }}><Button size="sm" variant="line" onClick={() => setAcct({ phone: '', password: '' })}>{t('Give {n} a login', { n: c.full_name.split(' ')[0] })}</Button></div>}
-    {acct && <div className="children-row__action" style={{ marginTop: 10 }}><Input id={`ap${c.id}`} type="tel" label={t('Child’s phone')} value={acct.phone} onChange={(e) => setAcct({ ...acct, phone: e.target.value })} /><Input id={`aw${c.id}`} type="password" label={t('Password')} value={acct.password} onChange={(e) => setAcct({ ...acct, password: e.target.value })} /><Button size="sm" onClick={async () => { try { const r = await api(`/children/${c.id}/account`, { method: 'POST', body: acct }); toast(r.note); setAcct(null); } catch (e) { toast(e.message, 'error'); } }}>{t('Create login')}</Button></div>}
-    {c.status === 'approved' && <details className="children-row__action" style={{ marginTop: 12 }}><summary style={{ minHeight: 44, cursor: 'pointer' }}>{t('Authorised collectors')}</summary>
-      <Collectors id={c.id} /><div className="row"><Input id={`cn${c.id}`} label={t('Name')} value={col.full_name} onChange={(e) => setCol({ ...col, full_name: e.target.value })} /><Input id={`cp${c.id}`} label={t('Phone')} value={col.phone} onChange={(e) => setCol({ ...col, phone: e.target.value })} /></div>
-      <Button size="sm" onClick={async () => { try { await api(`/children/${c.id}/collectors`, { method: 'POST', body: col }); setCol({ full_name: '', phone: '', relationship: '' }); qc.invalidateQueries({ queryKey: ['collectors', c.id] }); } catch (e) { toast(e.message, 'error'); } }}>{t('Add collector')}</Button></details>}
-    <ProofSheet child={open ? c : null} onClose={() => setOpen(false)} /></div>);
+  return (
+    <div className="card children-row">
+      <Link to={`/children/${c.id}`} state={{ panelNavigation: true }} className="children-row__link" aria-label={t('View information for {name}', { name: c.full_name })} />
+      <div className="children-row__summary">
+        <span className="children-avatar" aria-hidden="true">👤</span>
+        <div className="children-row__identity"><h3>{c.full_name}</h3></div>
+      </div>
+    </div>
+  );
 }
 
 export function ChildDetailsPage() {
   const { id } = useParams(); const navigate = useNavigate(); const { data, isLoading, error, refetch } = useChildren();
+  const qc = useQueryClient(); const toast = useToast(); const { refresh } = useAuth();
+  const [proofOpen, setProofOpen] = useState(false); const [acct, setAcct] = useState(null); const [col, setCol] = useState({ full_name: '', phone: '', relationship: '' });
   const back = () => navigate('/children', { replace: true, state: { mainTabBarNavigation: true, panelBackNavigation: true } });
   const backButton = <button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={back}><span aria-hidden="true">←</span></button>;
   if (isLoading) return <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><Skeleton h={120} /></div>;
@@ -104,6 +103,25 @@ export function ChildDetailsPage() {
         </dl>
         {child.decision_note && <p className="alert" role="note">{child.decision_note}</p>}
       </section>
+      <section className="stack child-detail-actions" aria-label={t('Child actions')}>
+        {child.status !== 'approved' && child.proof_method !== 'adult_student_link' && <Button variant="ghost" onClick={() => setProofOpen(true)}>{t('Prove guardianship')}</Button>}
+        {child.status === 'approved' && child.is_minor && !child.has_account && !acct && <Button size="sm" variant="line" onClick={() => setAcct({ phone: '', password: '' })}>{t('Give {n} a login', { n: child.full_name.split(' ')[0] })}</Button>}
+        {acct && <div>
+          <Input id={`ap${child.id}`} type="tel" label={t('Child’s phone')} value={acct.phone} onChange={(e) => setAcct({ ...acct, phone: e.target.value })} />
+          <Input id={`aw${child.id}`} type="password" label={t('Password')} value={acct.password} onChange={(e) => setAcct({ ...acct, password: e.target.value })} />
+          <Button size="sm" onClick={async () => { try { const result = await api(`/children/${child.id}/account`, { method: 'POST', body: acct }); toast(result.note); setAcct(null); qc.invalidateQueries({ queryKey: ['children'] }); refresh(); } catch (e) { toast(e.message, 'error'); } }}>{t('Create login')}</Button>
+        </div>}
+        {child.status === 'approved' && <details className="child-detail-actions__collectors">
+          <summary>{t('Authorised collectors')}</summary>
+          <Collectors id={child.id} />
+          <div className="row">
+            <Input id={`cn${child.id}`} label={t('Name')} value={col.full_name} onChange={(e) => setCol({ ...col, full_name: e.target.value })} />
+            <Input id={`cp${child.id}`} label={t('Phone')} value={col.phone} onChange={(e) => setCol({ ...col, phone: e.target.value })} />
+          </div>
+          <Button size="sm" onClick={async () => { try { await api(`/children/${child.id}/collectors`, { method: 'POST', body: col }); setCol({ full_name: '', phone: '', relationship: '' }); qc.invalidateQueries({ queryKey: ['collectors', child.id] }); } catch (e) { toast(e.message, 'error'); } }}>{t('Add collector')}</Button>
+        </details>}
+      </section>
+      <ProofSheet child={proofOpen ? child : null} onClose={() => setProofOpen(false)} />
     </div>
   );
 }

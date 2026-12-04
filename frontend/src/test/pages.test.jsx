@@ -54,6 +54,7 @@ describe('parent app (signed in as the demo driver-parent)', () => {
     fireEvent.click(childrenTab);
     expect(screen.getByRole('heading', { name: 'My children' })).toBeTruthy();
     await seen(/Maung Maung/);
+    expect(screen.queryByText('Yangon Sunrise International School')).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: /view information for maung maung/i }));
     await seen(/Maung Maung/);
     expect(screen.getByText('Yangon Sunrise International School')).toBeTruthy();
