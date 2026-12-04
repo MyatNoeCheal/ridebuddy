@@ -43,6 +43,7 @@ export default function HomePage() {
   const home = useHome(activeChildId, student); const nav = useNavigate(); const toast = useToast(); const qc = useQueryClient();
   const [sheet, setSheet] = useState(null); const [code, setCode] = useState(null); const [link, setLink] = useState(null); const [busy, setBusy] = useState(false);
   const h = home.data; const tr = h?.trip; const live = tr?.status === 'live';
+  const reportCollapseStep = student && live ? 4 : live || (!student && h?.group) ? 2 : 1;
   useEffect(() => { if (!code) return; const i = setInterval(() => fetchCode(true), 240_000); return () => clearInterval(i); }, [code?.code, tr?.trip_id]);   // rotate before the 10-min expiry
   async function fetchCode(quiet) { try { setCode(await api(`/trips/${tr.trip_id}/dropoff-code?child_id=${activeChildId}`)); } catch (e) { if (!quiet) toast(e.message, 'error'); } }
   const followCar = () => nav(`/trip/${tr.trip_id}`);
@@ -52,13 +53,13 @@ export default function HomePage() {
   return (
     <div className="shell">
       <div className="home-action-strip">
-        {live && <Button className="home-action-strip__follow" aria-label={t('Follow children')} onClick={followCar}><QuickActionIcon name="pin" /><span className="home-action-strip__label">{t('Follow children')}</span></Button>}
-        {!student && h?.group && !live && <Button className="home-action-strip__follow" aria-label={t('Check in')} onClick={() => setSheet('checkin')}><QuickActionIcon name="check" /><span className="home-action-strip__label">{t('Check in')}</span></Button>}
-        {student && live && <Button variant="ghost" aria-label={t('I’m on board')} onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_on_board' } }), t('Your family has been told you are on board.'))}><QuickActionIcon name="pin" /><span className="home-action-strip__label">{t('I’m on board')}</span></Button>}
-        {student && live && <Button variant="ghost" aria-label={t('I arrived')} onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_arrived' } }), t('Your family has been told you arrived.'))}><QuickActionIcon name="check" /><span className="home-action-strip__label">{t('I arrived')}</span></Button>}
+        {live && <Button className="home-action-strip__follow home-action-strip__step-1" aria-label={t('Follow children')} onClick={followCar}><QuickActionIcon name="pin" /><span className="home-action-strip__label home-action-strip__label--step-1">{t('Follow children')}</span></Button>}
+        {!student && h?.group && !live && <Button className="home-action-strip__follow home-action-strip__step-1" aria-label={t('Check in')} onClick={() => setSheet('checkin')}><QuickActionIcon name="check" /><span className="home-action-strip__label home-action-strip__label--step-1">{t('Check in')}</span></Button>}
+        {student && live && <Button variant="ghost" className="home-action-strip__step-2" aria-label={t('I’m on board')} onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_on_board' } }), t('Your family has been told you are on board.'))}><QuickActionIcon name="pin" /><span className="home-action-strip__label home-action-strip__label--step-2">{t('I’m on board')}</span></Button>}
+        {student && live && <Button variant="ghost" className="home-action-strip__step-3" aria-label={t('I arrived')} onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_arrived' } }), t('Your family has been told you arrived.'))}><QuickActionIcon name="check" /><span className="home-action-strip__label home-action-strip__label--step-3">{t('I arrived')}</span></Button>}
         <ActionDock inline>
-          <Button variant="danger" className="home-action-strip__danger" onClick={() => setSheet('report')} aria-label={t('Report')}><QuickActionIcon name="flag" /><span className="home-action-strip__label">{t('Report')}</span></Button>
-          <Button variant="danger" className="home-action-strip__danger-solid" onClick={() => setSheet('sos')} aria-label={t('SOS emergency')}><QuickActionIcon name="sos" /><span className="home-action-strip__label home-action-strip__label--fixed">SOS</span></Button>
+          <Button variant="danger" className={`home-action-strip__danger home-action-strip__step-${reportCollapseStep}`} onClick={() => setSheet('report')} aria-label={t('Report')}><QuickActionIcon name="flag" /><span className={`home-action-strip__label home-action-strip__label--step-${reportCollapseStep}`}>{t('Report')}</span></Button>
+          <Button variant="danger" className="home-action-strip__danger-solid" onClick={() => setSheet('sos')} aria-label={t('SOS emergency')}><QuickActionIcon name="sos" /><span className="home-action-strip__label">SOS</span></Button>
         </ActionDock>
       </div>
       {home.isLoading && <><Skeleton h={48} /><div style={{ height: 12 }} /><Skeleton w="70%" /></>}

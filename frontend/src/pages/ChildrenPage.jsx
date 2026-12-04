@@ -135,8 +135,8 @@ export default function ChildrenPage() {
   const { data, isLoading, error, refetch } = useChildren(); const [add, setAdd] = useState(false); const [sp] = useSearchParams(); const respond = sp.get('respond'); const qc = useQueryClient(); const { refresh } = useAuth();
   return (
     <div className="shell children-page">
-      <section className="children-list" aria-labelledby="children-heading">
-        <h1 className="children-list__heading" id="children-heading">{t('My children')}</h1>
+      <h1 className="headline">{t('My children')}</h1>
+      <section className="children-list" aria-label={t('My children')}>
       {respond && <div className="alert alert--info" style={{ marginTop: 14 }}>{t('A student asked to link you as their parent.')} <div className="row" style={{ marginTop: 8 }}><Button size="sm" onClick={async () => { await api(`/guardianships/${respond}/respond`, { method: 'POST', body: { accept: true } }); qc.invalidateQueries({ queryKey: ['children'] }); refresh(); }}>{t('Accept')}</Button><Button size="sm" variant="ghost" onClick={() => api(`/guardianships/${respond}/respond`, { method: 'POST', body: { accept: false } })}>{t('Decline')}</Button></div></div>}
       {isLoading && <Skeleton h={80} />}{error && <ErrorState error={error} retry={refetch} />}
       {data?.children.length === 0 && <EmptyState title={t('No children yet')}>{t('Add your child and prove you are their guardian. This keeps every ride safe.')}</EmptyState>}
