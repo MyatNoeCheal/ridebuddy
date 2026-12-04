@@ -73,7 +73,7 @@ export function UserCard({ name, subtitle, badges = [], action, online }) {
 export function StatusTimeline({ items }) {
   return <ol className="steps" aria-label={t('Progress')}>{items.map((i, k) => <li key={k}><strong>{i.title}</strong>{i.sub && <div className="mute small">{i.sub}</div>}</li>)}</ol>;
 }
-export const ActionDock = ({ children }) => <div className="dock" role="group" aria-label={t('Quick actions')}>{children}</div>;
+export const ActionDock = ({ children, inline = false }) => <div className={`dock${inline ? ' dock--inline' : ''}`} role="group" aria-label={t('Quick actions')}>{children}</div>;
 
 export function BottomSheet({ open, onClose, title, children }) {
   const [panel, setPanel] = useState(() => window.innerWidth >= 760);
