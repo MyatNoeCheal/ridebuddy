@@ -48,7 +48,32 @@ describe('parent app (signed in as the demo driver-parent)', () => {
   it('chat list', async () => { mount('/chat'); await seen(/U Z\./); cleanup(); });
   it('group list + detail shows cost per child', async () => { mount('/group'); await seen(/Bahan Morning Run/); cleanup(); mount('/group/1'); await seen(/60,000 MMK/); await seen(/Driver rota/i); cleanup(); });
   it('profile shows verification list and eligibility', async () => { mount('/profile'); await seen(/Driving licence/i); await seen(/You are verified to drive/i); cleanup(); });
-  it('children page', async () => { mount('/children'); await seen(/Maung Maung/); cleanup(); });
+  it('children page is accessible from the panel tabs', async () => {
+    mount('/home');
+    const childrenTab = await screen.findByRole('link', { name: 'My children' });
+    fireEvent.click(childrenTab);
+    expect(screen.getByRole('heading', { name: 'My children' })).toBeTruthy();
+    await seen(/Maung Maung/);
+    fireEvent.click(screen.getByRole('link', { name: /view information for maung maung/i }));
+    await seen(/Maung Maung/);
+    expect(screen.getByText('Yangon Sunrise International School')).toBeTruthy();
+    expect(screen.getByTestId('current-path').textContent).toBe('/children/1');
+    await waitFor(() => expect(document.querySelector('.panel-navigation-view')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/children'));
+    cleanup();
+  });
+  it('tab navigation returns to the standard page view', async () => {
+    mount('/home');
+    await seen(/Maung/);
+    fireEvent.click(screen.getByRole('button', { name: 'Profile menu' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Profile & verification' }));
+    await waitFor(() => expect(document.querySelector('.panel-navigation-view')).not.toBeNull());
+    fireEvent.click(screen.getByRole('link', { name: 'Home' }));
+    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/home'));
+    await waitFor(() => expect(document.querySelector('.panel-navigation-view')).toBeNull());
+    cleanup();
+  });
   it('privacy page', async () => { mount('/privacy'); await seen(/Location sharing/i); cleanup(); });
 });
 describe('admin app', () => {

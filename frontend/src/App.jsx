@@ -8,7 +8,7 @@ import FindRidePage from './pages/FindRidePage';
 import ChatPage from './pages/ChatPage';
 import { GroupList, GroupNew, GroupDetail } from './pages/GroupPage';
 import ProfilePage from './pages/ProfilePage';
-import ChildrenPage from './pages/ChildrenPage';
+import ChildrenPage, { ChildDetailsPage } from './pages/ChildrenPage';
 import PrivacyPage from './pages/PrivacyPage';
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const TripPage = lazy(() => import('./pages/TripPage'));
@@ -39,6 +39,7 @@ export default function App() {
         <Route path="/group/:id" element={<Private parentOnly><GroupDetail /></Private>} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/children" element={<Private parentOnly><ChildrenPage /></Private>} />
+        <Route path="/children/:id" element={<Private parentOnly><ChildDetailsPage /></Private>} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/trip/:id" element={<TripPage />} />
       </Route>

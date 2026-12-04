@@ -76,13 +76,25 @@ export function StatusTimeline({ items }) {
 export const ActionDock = ({ children }) => <div className="dock" role="group" aria-label={t('Quick actions')}>{children}</div>;
 
 export function BottomSheet({ open, onClose, title, children }) {
+  const [panel, setPanel] = useState(() => window.innerWidth >= 760);
   useEffect(() => { if (!open) return; const k = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open, onClose]);
+  useEffect(() => {
+    const update = () => setPanel(window.innerWidth >= 760);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  const enterExit = panel
+    ? { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { duration: .28, ease: 'easeOut' } }
+    : { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: { type: 'spring', damping: 30, stiffness: 320 } };
   return (
     <AnimatePresence>
       {open && <>
-        <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-        <motion.div className="sheet" role="dialog" aria-modal="true" aria-label={title} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 320 }}>
-          <div className="sheet__grip" /><h2 style={{ fontSize: '1.4rem' }}>{title}</h2>{children}
+        <motion.div className={`scrim${panel ? ' scrim--panel' : ''}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+        <motion.div className={`sheet${panel ? ' sheet--panel' : ''}`} role="dialog" aria-modal="true" aria-label={title} {...enterExit}>
+          {panel
+            ? <header className="sheet__panel-header"><button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={onClose}><span aria-hidden="true">←</span></button><h2>{title}</h2></header>
+            : <><div className="sheet__grip" /><h2 style={{ fontSize: '1.4rem' }}>{title}</h2></>}
+          {panel ? <div className="sheet__panel-content">{children}</div> : children}
         </motion.div>
       </>}
     </AnimatePresence>
