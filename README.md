@@ -46,7 +46,7 @@ ridebuddy/
 
 ## API summary
 Responses: `{ok, data, server_time}` or `{ok:false, error:{code,message,fields}}`. Header `X-Auth-Token`. Statuses: 400/422 validation, 401, 403, 404, 409, 429, 500.
-Everything is routed in `backend/public/index.php` (one table, easy to read). Groups: `/auth/*`, `/me/*`, `/verification/*`, `/vehicles`, `/children/*`, `/schools/search`, `/matches`, `/notifications/*`, `/conversations/*`, `/blocks`, `/reports`, `/groups/*`, `/trips/*`, `/home`, `/share/{token}` (public, read-only), `/privacy/*`, `/admin/*` (staff tokens only; a user token is rejected there and vice versa).
+Everything is routed in `backend/public/index.php` (one table, easy to read). Groups: `/auth/*`, `/me/*`, `/verification/*`, `/vehicles`, `/children/*`, `/schools/search`, `/locations/search`, `/matches`, `/notifications/*`, `/conversations/*`, `/blocks`, `/reports`, `/groups/*`, `/trips/*`, `/routes/*`, `/home`, `/share/{token}` (public, read-only), `/privacy/*`, `/admin/*` (staff tokens only; a user token is rejected there and vice versa).
 Example: `curl -X POST http://localhost/ridebuddy/backend/public/api/auth/login -H "Content-Type: application/json" -d '{"phone":"09770000001","password":"Demo#2026pass"}'`
 
 ## Scheduled job

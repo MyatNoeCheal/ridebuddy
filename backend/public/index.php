@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 use RideBuddy\Core\{Config, Http, ApiError};
 use RideBuddy\Controllers\{AuthController as A, MeController as M, VerificationController as V, AdminController as AD, ChildrenController as C, DiscoveryController as D,
-  NotificationController as N, MessageController as MS, ReportController as R, PrivacyController as P, GroupController as G, TripController as T};
+  NotificationController as N, RouteController as RT, MessageController as MS, ReportController as R, PrivacyController as P, GroupController as G, TripController as T};
 
 try {
   Config::load();
@@ -30,7 +30,7 @@ try {
     'POST /children/{id}/guardian/school-otp/request' => [C::class, 'schoolOtpRequest'], 'POST /children/{id}/guardian/school-otp/verify' => [C::class, 'schoolOtpVerify'], 'POST /children/{id}/guardian/document' => [C::class, 'guardianDocument'],
     'GET /children/{id}/collectors' => [C::class, 'collectors'], 'POST /children/{id}/collectors' => [C::class, 'addCollector'], 'DELETE /children/{id}/collectors/{cid}' => [C::class, 'removeCollector'], 'POST /children/{id}/account' => [C::class, 'createChildAccount'],
     // discovery
-    'GET /schools/search' => [D::class, 'schools'], 'GET /matches' => [D::class, 'matches'],
+    'GET /schools/search' => [D::class, 'schools'], 'GET /locations/search' => [D::class, 'locations'], 'GET /matches' => [D::class, 'matches'],
     // notifications
     'GET /notifications' => [N::class, 'index'], 'GET /notifications/unread' => [N::class, 'unread'], 'POST /notifications/read-all' => [N::class, 'readAll'], 'POST /notifications/{id}/read' => [N::class, 'read'],
     // messaging
@@ -47,6 +47,8 @@ try {
     'GET /home' => [T::class, 'home'], 'GET /me/student-home' => [T::class, 'studentHome'], 'POST /groups/{id}/trips/start' => [T::class, 'start'], 'POST /trips/{id}/location' => [T::class, 'location'], 'GET /trips/{id}/state' => [T::class, 'state'],
     'GET /trips/{id}/dropoff-code' => [T::class, 'dropoffCode'], 'POST /trips/{id}/checkin' => [T::class, 'checkin'], 'POST /trips/{id}/safety' => [T::class, 'safety'],
     'POST /trips/{id}/share' => [T::class, 'share'], 'DELETE /share-links/{id}' => [T::class, 'revokeShare'], 'GET /share/{token}' => [T::class, 'publicView'], 'POST /demo/trips/{id}/tick' => [T::class, 'demoTick'],
+    // combined-trip routing
+    'GET /routes/partners' => [RT::class, 'partners'], 'POST /routes/plan' => [RT::class, 'plan'], 'GET /routes/group' => [RT::class, 'groupRoute'],
     // privacy
     'GET /privacy/consents' => [P::class, 'consents'], 'POST /privacy/consents' => [P::class, 'setConsent'], 'GET /privacy/requests' => [P::class, 'requests'], 'POST /privacy/requests' => [P::class, 'createRequest'],
     'DELETE /privacy/requests/{id}' => [P::class, 'cancel'], 'GET /privacy/export/{id}' => [P::class, 'download'],

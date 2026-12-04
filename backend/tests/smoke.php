@@ -80,6 +80,9 @@ call('PUT', '/me/home', ['lat' => 16.8100, 'lng' => 96.1550], $t1);
 $m = call('GET', '/matches?child_id=1', null, $t1); ok('matches ok', $m['code'] === 200, $m['raw']);
 $names = array_column($m['d']['matches'], 'name'); ok('match shows short name + band only', in_array('U Z.', $names) && !str_contains($m['raw'], 'home_lat') && !str_contains($m['raw'], '96.15'));
 ok('school autocomplete', count(call('GET', '/schools/search?q=sun', null, $t1)['d']['schools']) === 1);
+$loc = call('GET', '/locations/search?q=sun', null, $t1)['d']['locations'];
+ok('location search includes schools across the shared catalogue', count($loc) === 1 && $loc[0]['kind'] === 'school' && $loc[0]['name'] === 'Yangon Sunrise International School');
+ok('location search requires login', call('GET', '/locations/search?q=sun')['code'] === 401);
 
 // ---- Messaging
 $ms = call('POST', '/conversations', ['to_user_id' => 2, 'message' => 'hi'], $t3); ok('student w/o consent cannot message request', in_array($ms['code'], [201, 403]));

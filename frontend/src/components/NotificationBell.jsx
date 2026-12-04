@@ -14,7 +14,7 @@ export default function NotificationBell() {
   return (
     <div style={{ position: 'relative' }} ref={ref}>
       <button className="iconbtn" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">🔔</span>{unread > 0 && <span className="dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>{unread > 0 && <span className="dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
         <div className="glass menu" role="menu">

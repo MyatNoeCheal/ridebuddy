@@ -9,6 +9,7 @@ export default function AuthPage() {
   const nav = useNavigate(); const { signIn } = useAuth();
   const [mode, setMode] = useState('login');          // login | signup | otp | forgot | reset
   const [f, setF] = useState({ account_type: 'adult', full_name: '', phone: '', password: '', birth_date: '', code: '', new_password: '', accept_terms: false });
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [fields, setFields] = useState({}); const [info, setInfo] = useState('');
   const up = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -58,8 +59,22 @@ export default function AuthPage() {
           {['login', 'signup', 'forgot'].includes(mode) &&
             <Input id="phone" type="tel" label={t('auth.phone')} value={f.phone} onChange={up('phone')} error={fields.phone} autoComplete="tel" placeholder="09 …" />}
           {['login', 'signup'].includes(mode) &&
-            <Input id="pw" type="password" label={t('auth.password')} value={f.password} onChange={up('password')} error={fields.password}
-              hint={mode === 'signup' ? t('auth.password.hint') : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />}
+            <div className={`field${fields.password ? ' field--error' : ''}`}>
+              <label htmlFor="pw">{t('auth.password')}</label>
+              <div className="password-field">
+                <input id="pw" type={showPassword ? 'text' : 'password'} value={f.password} onChange={up('password')} aria-invalid={!!fields.password}
+                  aria-describedby={fields.password ? 'pw-err' : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+                <button type="button" className="password-field__toggle" aria-label={t(showPassword ? 'Hide password' : 'Show password')} aria-pressed={showPassword}
+                  title={t(showPassword ? 'Hide password' : 'Show password')} onClick={() => setShowPassword((visible) => !visible)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                    {showPassword ? <><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /><path d="m4 4 16 16" /></> : <><circle cx="12" cy="12" r="3" /></>}
+                  </svg>
+                </button>
+              </div>
+              {mode === 'signup' && <span className="mute small">{t('auth.password.hint')}</span>}
+              {fields.password && <span id="pw-err" className="err" role="alert">{fields.password}</span>}
+            </div>}
 
           {['otp', 'reset'].includes(mode) && <>
             <h2 style={{ fontSize: '1.5rem' }}>{mode === 'otp' ? t('auth.otp.title') : t('auth.reset.title')}</h2>

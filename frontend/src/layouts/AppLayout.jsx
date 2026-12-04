@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 
 export default function AppLayout() {
-  const { user, signOut } = useAuth(); const nav = useNavigate(); const { pathname } = useLocation(); const [menu, setMenu] = useState(false); const [panelWidth, setPanelWidth] = useState(600); const [minimized, setMinimized] = useState(false); const [sheetSnap, setSheetSnap] = useState('peek'); const [sheetDragHeight, setSheetDragHeight] = useState(null); const sheetDrag = useRef(null);
+  const { user, signOut } = useAuth(); const nav = useNavigate(); const { pathname } = useLocation(); const [menu, setMenu] = useState(false); const [panelWidth, setPanelWidth] = useState(600); const [minimized, setMinimized] = useState(false); const [sheetSnap, setSheetSnap] = useState('peek'); const [sheetDragHeight, setSheetDragHeight] = useState(null); const [pickHome, setPickHome] = useState(false); const [pickedHome, setPickedHome] = useState(null); const sheetDrag = useRef(null);
   const isTrip = pathname.startsWith('/trip/');
   const isParent = user?.account_type === 'adult';
   const resizePanel = (event) => setPanelWidth(Math.max(300, Math.min(window.innerWidth - 40, event.clientX - 20)));
@@ -46,11 +46,20 @@ export default function AppLayout() {
     setSheetDragHeight(null);
   };
   useEffect(() => { if (!user?.is_adult) return; const h = () => api('/presence/heartbeat', { method: 'POST' }).catch(() => {}); h(); const i = setInterval(h, 60_000); return () => clearInterval(i); }, [user?.is_adult]);   // presence ~60 s (only sent if opted in)
+  useEffect(() => {
+    const onMode = (event) => { const enabled = Boolean(event.detail); setPickHome(enabled); if (!enabled) setPickedHome(null); };
+    window.addEventListener('ridebuddy:home-map-mode', onMode);
+    return () => window.removeEventListener('ridebuddy:home-map-mode', onMode);
+  }, []);
+  const handleHomeMapPick = (point) => {
+    setPickedHome(point);
+    window.dispatchEvent(new CustomEvent('ridebuddy:home-map-picked', { detail: point }));
+  };
   const links = [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')]] : [])];
   const accountActions = <>
     <NotificationBell />
     <div style={{ position: 'relative' }}>
-      <button className="iconbtn" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}><span aria-hidden="true">👤</span></button>
+      <button className="iconbtn" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></svg></button>
       {menu && <div className="glass menu" role="menu" onClick={() => setMenu(false)}>
         <strong style={{ padding: 8, display: 'block' }}>{user?.full_name}</strong>
         <Link to="/profile" role="menuitem">{t('Profile & verification')}</Link>
@@ -62,10 +71,16 @@ export default function AppLayout() {
   </>;
   return (
     <div className={`app${isTrip ? '' : ' app--map-shell'}`}>
-      {!isTrip && <MapView className="app__map" interactive={false} />}
-      {!isTrip && <div className="app__account-actions">{accountActions}</div>}
+      {!isTrip && <MapView className="app__map" interactive pickHome={pickHome} home={pickedHome} onPickHome={handleHomeMapPick} />}
+      <a href="#main" className="sr-only">{t('Skip to content')}</a>
+      <header className="topbar app__header">
+        <Link to="/home" className="brand">Ride<b>Buddy</b></Link>
+        <nav className="pill pill--bottom" aria-label={t('Main')}>
+          {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/home'}>{label}</NavLink>)}
+        </nav>
+        <div className="app__header-actions">{accountActions}</div>
+      </header>
       <div className={isTrip ? undefined : `app__panel${minimized ? ' app__panel--minimized' : ''}${sheetDragHeight === null ? '' : ' app__panel--sheet-dragging'} app__panel--sheet-${sheetSnap}`} style={isTrip ? undefined : { '--app-panel-width': `${panelWidth}px`, ...(sheetDragHeight === null ? {} : { '--app-sheet-drag-height': `${sheetDragHeight}px` }) }}>
-        <a href="#main" className="sr-only">{t('Skip to content')}</a>
         {!isTrip && <button className="app__grip" type="button" aria-label={t(sheetSnap === 'full' ? 'Collapse sheet' : 'Expand sheet')} aria-expanded={sheetSnap === 'full'}
           onClick={(event) => { if (event.detail === 0) setSheetSnap((snap) => snap === 'full' ? 'peek' : 'full'); }}
           onPointerDown={startSheetDrag} onPointerMove={moveSheetDrag} onPointerUp={finishSheetDrag}
@@ -80,16 +95,7 @@ export default function AppLayout() {
           onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) resizePanel(event); }}>
           <span className="app__resize-grip" aria-hidden="true" />
         </div>}
-        <header className="topbar">
-          <Link to="/home" className="brand">Ride<b>Buddy</b></Link>
-          <div className="row" style={{ gap: 10, position: 'relative' }}>
-            {isTrip && accountActions}
-            {!isTrip && <button className="iconbtn app__minimize" type="button" aria-label={t('Minimize panel')} title={t('Minimize panel')} onClick={() => setMinimized(true)}><span aria-hidden="true">−</span></button>}
-          </div>
-        </header>
-        <nav className="pill pill--bottom" aria-label={t('Main')} style={{ margin: '0 auto' }}>
-          {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/home'}>{label}</NavLink>)}
-        </nav>
+        {!isTrip && <button className="iconbtn app__minimize" type="button" aria-label={t('Minimize panel')} title={t('Minimize panel')} onClick={() => setMinimized(true)}>−</button>}
         <main id="main" className={isTrip ? undefined : 'app__content'}><Outlet /></main>
       </div>
     </div>
