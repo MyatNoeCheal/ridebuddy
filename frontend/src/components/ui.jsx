@@ -1,5 +1,5 @@
 import { useRef, useEffect, createContext, useContext, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 
@@ -107,7 +107,16 @@ const ToastCtx = createContext(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }) {
   const [items, setItems] = useState([]);
+  const reduceMotion = useReducedMotion();
   const push = useCallback((msg, tone) => { const id = Math.random(); setItems((s) => [...s, { id, msg, tone }]); setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), 4500); }, []);
   return (<ToastCtx.Provider value={push}>{children}
-    <div className="toasts" aria-live="polite">{items.map((i) => <div key={i.id} className={`toast${i.tone === 'error' ? ' toast--error' : ''}`} role="status">{i.msg}</div>)}</div></ToastCtx.Provider>);
+    <div className="toasts" aria-live="polite"><AnimatePresence initial={false}>
+      {items.map((i) => <motion.div key={i.id} layout className={`toast${i.tone === 'error' ? ' toast--error' : ''}`} role="status"
+        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -14, scale: .96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: .98 }}
+        transition={{ duration: reduceMotion ? 0 : .2, ease: 'easeOut' }}>
+        {i.msg}
+      </motion.div>)}
+    </AnimatePresence></div></ToastCtx.Provider>);
 }

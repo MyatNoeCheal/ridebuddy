@@ -338,6 +338,7 @@ export default {
   'Share trip': 'ခရီးစဉ်မျှဝေရန်',
   'Show code': 'ကုဒ်ပြရန်',
   'Show me as “online now” to nearby parents': 'အနီးအနားရှိ မိဘများထံ “ယခု အွန်လိုင်းရှိသည်” ဟု ပြရန်',
+  'Show on map': 'မြေပုံပေါ်တွင် ပြရန်',
   'Show this to the adult collecting {n}. It changes automatically.': '{n} ကို လာကြိုမည့်လူကြီးအား ပြပါ။ အလိုအလျောက် ပြောင်းလဲမည်။',
   'Sign in': 'ဝင်ရောက်ရန်',
   'Sign out': 'ထွက်ရန်',

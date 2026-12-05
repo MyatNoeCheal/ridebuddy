@@ -95,15 +95,24 @@ export default function AppLayout() {
   const accountActions = <>
     <NotificationBell />
     <div style={{ position: 'relative' }}>
-      <button className="iconbtn" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}><span aria-hidden="true">👤</span></button>
-      {menu && <div className="glass menu" role="menu" onClick={() => setMenu(false)}>
+      <motion.button className="iconbtn" type="button" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}
+        whileTap={reduceMotion ? undefined : { scale: .88 }} transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 22 }}>
+        <motion.span aria-hidden="true" animate={reduceMotion ? undefined : { rotate: menu ? 12 : 0, scale: menu ? 1.08 : 1 }} transition={{ type: 'spring', stiffness: 360, damping: 20 }}>👤</motion.span>
+      </motion.button>
+      <AnimatePresence initial={false}>
+      {menu && <motion.div className="glass menu" role="menu" onClick={() => setMenu(false)}
+        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+        transition={{ duration: reduceMotion ? 0 : .18, ease: 'easeOut' }}>
         <strong style={{ padding: 8, display: 'block' }}>{user?.full_name}</strong>
         <Link to="/profile" role="menuitem">{t('Profile & verification')}</Link>
         {isParent && <Link to="/children" role="menuitem">{t('My children')}</Link>}
         <Link to="/privacy" role="menuitem">{t('Privacy & data')}</Link>
         <LanguageSwitcher className="language-switch--menu" />
         <button className="item" role="menuitem" onClick={async () => { await signOut(); nav('/'); }}>{t('Log out')}</button>
-      </div>}
+      </motion.div>}
+      </AnimatePresence>
     </div>
   </>;
   const pageOutlet = <Outlet context={{ nestedPanelNavigation }} />;
