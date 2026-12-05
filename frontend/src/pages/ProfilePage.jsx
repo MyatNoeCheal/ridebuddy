@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { useVerification, useVehicles, useEligibility, useMyHome, useParentLinks } from '../api/hooks';
 import { api } from '../api/client';
+import HomeLocationPicker from '../components/HomeLocationPicker';
 import { Badge, BottomSheet, Button, Input, Skeleton, ErrorState, useToast } from '../components/ui';
 import { t } from '../i18n';
 
@@ -38,7 +39,6 @@ export default function ProfilePage() {
   const { user } = useAuth(); const ver = useVerification(); const veh = useVehicles(); const el = useEligibility(); const home = useMyHome(); const links = useParentLinks();
   const [layer, setLayer] = useState(null); const [vSheet, setVSheet] = useState(false); const qc = useQueryClient(); const toast = useToast(); const [plink, setPlink] = useState('');
   const parent = user.account_type === 'adult';
-  const setHome = () => navigator.geolocation?.getCurrentPosition(async (p) => { try { await api('/me/home', { method: 'PUT', body: { lat: p.coords.latitude, lng: p.coords.longitude } }); toast(t('Home location saved. Others only see a rough distance.')); qc.invalidateQueries({ queryKey: ['my-home'] }); } catch (e) { toast(e.message, 'error'); } }, () => toast(t('Allow location access to set your pickup area.'), 'error'));
   return (
     <div className="shell"><h1 className="headline">{t('Profile & verification')}</h1>
       {parent && el.data && <div className={`alert ${el.data.eligible ? 'alert--ok' : 'alert--info'}`}>{el.data.eligible ? t('You are verified to drive.') : <><strong>{t('To drive you still need:')}</strong><ul>{el.data.reasons.map((r) => <li key={r.code}>{r.message}</li>)}</ul></>}</div>}
@@ -53,8 +53,9 @@ export default function ProfilePage() {
         <div className="card list">{veh.data?.vehicles.length === 0 && <p className="mute">{t('Only needed if you want to drive.')}</p>}{veh.data?.vehicles.map((v) => <div className="li" key={v.id}><div style={{ flex: 1 }}><strong>{v.make} {v.model}</strong><div className="mute small">{v.plate_display} · {v.capacity} {t('seats')}</div>{v.decision_note && <div className="small" style={{ color: 'var(--danger)' }}>{v.decision_note}</div>}</div><Badge tone={TONE[v.status]}>{WORD()[v.status] ?? v.status}</Badge></div>)}</div></>}
       <h2 style={{ fontSize: '1.3rem', marginTop: 26 }}>{t('Location & presence')}</h2>
       <div className="card"><p className="mute small">{t('Your home location is private. Other families only see a rough distance like “about 2 km”.')}</p>
-        <div className="row"><Button variant="ghost" onClick={setHome}>{home.data?.lat ? t('Update home location') : t('Use my current location')}</Button>
-          <label className="row"><input type="checkbox" checked={!!home.data?.presence} onChange={async (e) => { try { await api('/me/presence', { method: 'PUT', body: { opt_in: e.target.checked } }); qc.invalidateQueries({ queryKey: ['my-home'] }); } catch (x) { toast(x.message, 'error'); } }} /> {t('Show me as “online now” to nearby parents')}</label></div></div>
+        {parent && <HomeLocationPicker home={home.data} onSaved={() => qc.invalidateQueries({ queryKey: ['my-home'] })} />}
+        {parent && <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={!!home.data?.presence} onChange={async (e) => { try { await api('/me/presence', { method: 'PUT', body: { opt_in: e.target.checked } }); qc.invalidateQueries({ queryKey: ['my-home'] }); } catch (x) { toast(x.message, 'error'); } }} /> {t('Show me as “online now” to nearby parents')}</label>}
+        {!parent && <p className="mute small" style={{ marginBottom: 0 }}>{t('A parent or guardian manages home location settings.')}</p>}</div>
       {!parent && <><h2 style={{ fontSize: '1.3rem', marginTop: 26 }}>{t('Link a parent (optional)')}</h2>
         <div className="card"><p className="mute small">{t('You decide what your parent can see.')}</p>
           {links.data?.links.map((l) => <div className="row row--between" key={l.id}><span>{l.parent_name} <Badge>{l.status}</Badge></span>{l.status === 'approved' && <label className="row"><input type="checkbox" checked={!!Number(l.share)} onChange={async (e) => { await api(`/me/parent-links/${l.id}`, { method: 'PATCH', body: { share: e.target.checked } }); qc.invalidateQueries({ queryKey: ['parent-links'] }); }} /> {t('Let them see my rides')}</label>}</div>)}

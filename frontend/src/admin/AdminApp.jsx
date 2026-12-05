@@ -5,12 +5,14 @@ import { api, apiBlob, adminTokenStore, setUnauthorizedHandler } from '../api/cl
 import { useAdminOverview, useAdminQueue, useAdminCase } from '../api/hooks';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 
 const S = (p) => ({ ...p, admin: true });
 function Login({ onIn }) {
   const [f, setF] = useState({ email: '', password: '', totp: '' }); const [setup, setSetup] = useState(null); const [err, setErr] = useState(''); const [needTotp, setNeed] = useState(false);
   const go = async (e) => { e.preventDefault(); setErr(''); try { const r = await api('/admin/login', S({ method: 'POST', body: f })); if (r.totp_setup_required) { setSetup(r); setNeed(true); } else { adminTokenStore.set(r.token); onIn(r.staff); } } catch (x) { if (x.extra?.totp_required) setNeed(true); setErr(x.message); } };
-  return (<div className="adm"><div className="adm__main" style={{ maxWidth: 420, paddingTop: 80 }}><div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}><LanguageSwitcher /></div><form className="card" onSubmit={go}>
+  return (<div className="adm"><div className="adm__main" style={{ maxWidth: 420, paddingTop: 80 }}><form className="card" onSubmit={go}>
+    <div className="language-switcher-row"><LanguageSwitcher /></div>
     <h1 style={{ fontSize: '1.5rem' }}>{t('RideBuddy staff')}</h1>{err && <div className="alert" role="alert">{err}</div>}
     <div className="field"><label htmlFor="e">{t('Email')}</label><input id="e" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="username" /></div>
     <div className="field"><label htmlFor="p">{t('Password')}</label><input id="p" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" /></div>

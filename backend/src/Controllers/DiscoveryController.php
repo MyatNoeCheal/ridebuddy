@@ -5,13 +5,35 @@ use RideBuddy\Core\{Db, Http, ApiError};
 use RideBuddy\Services\{Auth, Guard, Geo, Names, Eligibility, Ranking};
 
 final class DiscoveryController {
+  /** GET /locations/search?q= – search the shared location catalogue, not a user's groups. */
+  public static function locations(): void {
+    $u = Auth::requireUser(); Guard::parent($u);
+    $q = trim((string)($_GET['q'] ?? ''));
+    if (mb_strlen($q) < 1 || mb_strlen($q) > 60) Http::json(['locations' => []]);
+    $like = '%' . addcslashes($q, '%_\\') . '%';
+    $prefix = addcslashes($q, '%_\\') . '%';
+    $rows = Db::all("SELECT id, name, area, lat, lng, kind FROM (
+        SELECT CONCAT('school-', id) id, name, township area, lat, lng, 'school' kind, is_partner, 0 type_order
+        FROM schools WHERE name LIKE ? OR township LIKE ?
+        UNION ALL
+        SELECT CONCAT('map-', id) id, name, 'Map point' area, lat, lng, 'map' kind, 0 is_partner, 1 type_order
+        FROM road_nodes WHERE name LIKE ?
+      ) places
+      ORDER BY (name LIKE ?) DESC, is_partner DESC, type_order ASC, name
+      LIMIT 8", [$like, $like, $like, $prefix]);
+    Http::json(['locations' => array_map(static fn($r) => [
+      'id' => $r['id'], 'name' => $r['name'], 'area' => $r['area'],
+      'lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'kind' => $r['kind'],
+    ], $rows)]);
+  }
+
   /** GET /schools/search?q= */
   public static function schools(): void {
     Auth::requireUser();
     $q = trim((string)($_GET['q'] ?? ''));
     if (mb_strlen($q) < 1 || mb_strlen($q) > 60) Http::json(['schools' => []]);
     $like = '%' . addcslashes($q, '%_\\') . '%';
-    Http::json(['schools' => Db::all('SELECT id, name, township, start_time, end_time, is_partner FROM schools WHERE name LIKE ? OR township LIKE ?
+    Http::json(['schools' => Db::all('SELECT id, name, township, lat, lng, start_time, end_time, is_partner FROM schools WHERE name LIKE ? OR township LIKE ?
         ORDER BY is_partner DESC, (name LIKE ?) DESC, name LIMIT 8', [$like, $like, addcslashes($q, '%_\\') . '%'])]);
   }
 

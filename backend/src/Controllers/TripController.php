@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace RideBuddy\Controllers;
 use RideBuddy\Core\{Db, Http, ApiError, Config};
-use RideBuddy\Services\{Auth, Guard, Eligibility, Names, Notify, TripAccess, TripState, Crypto};
+use RideBuddy\Services\{Auth, Guard, Eligibility, Names, Notify, TripAccess, TripState, Crypto, DemoRoute};
 
 final class TripController {
   private static function trip(int $id): array {
@@ -32,8 +32,15 @@ final class TripController {
     $demo = !empty($in['demo']) && Config::get('demo_gps');
     $rota = Db::one("SELECT * FROM driver_rota WHERE group_id = ? AND run_date = CURDATE() AND direction='to_school' AND status IN ('scheduled','swapped')", [$g['id']]);
     if (!$demo && (!$rota || (int)$rota['driver_user_id'] !== $me)) throw new ApiError(403, 'not_scheduled', 'You are not the scheduled driver today.');
-    $live = Db::one("SELECT id FROM trips WHERE group_id = ? AND status = 'live'", [$g['id']]);
-    if ($live) throw new ApiError(409, 'trip_live', 'A trip is already live for this group.', [], ['trip_id' => (int)$live['id']]);
+    $live = Db::one("SELECT id, driver_user_id, is_demo FROM trips WHERE group_id = ? AND status = 'live'", [$g['id']]);
+    if ($live) {
+      if ($demo) {
+        // In local demo mode, let the requesting verified group driver run the simulator.
+        Db::run("UPDATE trips SET is_demo = 1, driver_user_id = ?, vehicle_id = ?, started_at = NOW() WHERE id = ? AND status = 'live'", [$me, $drv['vehicle_id'], $live['id']]);
+        Http::json(['trip_id' => (int)$live['id'], 'demo' => true]);
+      }
+      throw new ApiError(409, 'trip_live', 'A trip is already live for this group.', [], ['trip_id' => (int)$live['id']]);
+    }
     $id = Db::tx(function () use ($g, $rota, $me, $drv, $demo) {
       return Db::insert("INSERT INTO trips (group_id, rota_id, driver_user_id, vehicle_id, status, is_demo, started_at) VALUES (?,?,?,?, 'live', ?, NOW())", [$g['id'], $rota['id'] ?? null, $me, $drv['vehicle_id'], $demo ? 1 : 0]);
     });
@@ -190,21 +197,23 @@ final class TripController {
     $tok = (string)$p['token']; if (!preg_match('/^[a-f0-9]{64}$/', $tok)) throw new ApiError(404, 'not_found', 'This link is not valid.');
     $l = Db::one('SELECT * FROM trusted_share_links WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > NOW()', [hash('sha256', $tok)]);
     if (!$l) throw new ApiError(404, 'not_found', 'This link has expired or was turned off.');
-    $t = self::trip((int)$l['trip_id']); $s = TripState::build($t, [(int)$l['student_profile_id']], false);
-    unset($s['trip_id'], $s['group'], $s['is_demo']);
+    $t = self::trip((int)$l['trip_id']); $s = TripState::build($t, [(int)$l['student_profile_id']]);
+    unset($s['trip_id'], $s['group'], $s['is_demo'], $s['demo_houses'], $s['demo_route'], $s['route']);
     $s['driver'] = ['name' => explode(' ', $s['driver']['name'])[0], 'vehicle' => $s['driver']['vehicle'], 'plate' => $s['driver']['plate']];
     Http::json($s + ['expires_at' => $l['expires_at']]);
   }
 
   // ----- Demo GPS simulator (config-gated) -----
-  private const PATH = [[16.8100, 96.1550], [16.8112, 96.1541], [16.8125, 96.1531], [16.8138, 96.1522], [16.8150, 96.1514], [16.8158, 96.1507], [16.8164, 96.1502], [16.8167, 96.1500]];
-  /** POST /demo/trips/{id}/tick – moves the demo vehicle one checkpoint along a fixed route */
+  /** POST /demo/trips/{id}/tick – advances the simulated car along its pickup route */
   public static function demoTick(array $p): void {
     if (!Config::get('demo_gps')) throw new ApiError(404, 'not_found', 'That endpoint does not exist.');
     $u = Auth::requireUser(); $t = self::trip((int)$p['id']);
     if (!$t['is_demo'] || $t['status'] !== 'live' || !TripAccess::participates((int)$u['id'], (int)$t['id'])) throw new ApiError(403, 'forbidden', 'Not a live demo trip you can drive.');
-    $i = (int)Db::one('SELECT COUNT(*) c FROM trip_locations WHERE trip_id = ?', [$t['id']])['c']; $i = min($i, count(self::PATH) - 1);
-    Db::run('INSERT INTO trip_locations (trip_id, lat, lng, accuracy_m, recorded_at) VALUES (?,?,?,8, NOW())', [$t['id'], self::PATH[$i][0], self::PATH[$i][1]]);
-    Http::json(['step' => $i + 1, 'of' => count(self::PATH)]);
+    $g = Db::one('SELECT s.lat, s.lng FROM ride_groups rg JOIN schools s ON s.id = rg.school_id WHERE rg.id = ?', [$t['group_id']]);
+    $demoRoute = DemoRoute::build((int)$t['group_id'], (float)$g['lat'], (float)$g['lng']);
+    $i = (int)Db::one('SELECT COUNT(*) c FROM trip_locations WHERE trip_id = ? AND recorded_at >= ?', [$t['id'], $t['started_at']])['c'];
+    $of = count($demoRoute['steps']); $step = $demoRoute['steps'][min($i, $of - 1)];
+    Db::run('INSERT INTO trip_locations (trip_id, lat, lng, accuracy_m, recorded_at) VALUES (?,?,?,8, NOW())', [$t['id'], $step['lat'], $step['lng']]);
+    Http::json(['step' => min($i + 1, $of), 'of' => $of]);
   }
 }

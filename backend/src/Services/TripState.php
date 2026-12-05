@@ -19,9 +19,15 @@ final class TripState {
   public static function build(array $trip, ?array $childIds, bool $fullNames = true): array {
     $maxAge = (int)Config::get('gps.live_max_age_s', 20); $maxAcc = (int)Config::get('gps.max_accuracy_m', 50);
     $g = Db::one('SELECT g.name, g.school_id, s.name school_name, s.lat, s.lng FROM ride_groups g JOIN schools s ON s.id = g.school_id WHERE g.id = ?', [$trip['group_id']]);
-    $last = Db::one('SELECT lat, lng, accuracy_m, TIMESTAMPDIFF(SECOND, recorded_at, NOW()) age FROM trip_locations WHERE trip_id = ? ORDER BY id DESC LIMIT 1', [$trip['id']]);
-    $reliable = Db::one('SELECT lat, lng, TIMESTAMPDIFF(SECOND, recorded_at, NOW()) age FROM trip_locations WHERE trip_id = ? AND accuracy_m <= ? ORDER BY id DESC LIMIT 1', [$trip['id'], $maxAcc]);
-    $first = Db::one('SELECT lat, lng FROM trip_locations WHERE trip_id = ? ORDER BY id LIMIT 1', [$trip['id']]);
+    $demo = (bool)$trip['is_demo']; $since = $demo ? ' AND recorded_at >= ?' : '';
+    $demoPlan = $demo ? DemoRoute::build((int)$trip['group_id'], (float)$g['lat'], (float)$g['lng']) : ['houses' => [], 'steps' => []];
+    $lastParams = $demo ? [$trip['id'], $trip['started_at']] : [$trip['id']];
+    $reliableParams = $demo ? [$trip['id'], $maxAcc, $trip['started_at']] : [$trip['id'], $maxAcc];
+    $last = Db::one("SELECT lat, lng, accuracy_m, TIMESTAMPDIFF(SECOND, recorded_at, NOW()) age FROM trip_locations WHERE trip_id = ?$since ORDER BY id DESC LIMIT 1", $lastParams);
+    $reliable = Db::one("SELECT lat, lng, TIMESTAMPDIFF(SECOND, recorded_at, NOW()) age FROM trip_locations WHERE trip_id = ? AND accuracy_m <= ?$since ORDER BY id DESC LIMIT 1", $reliableParams);
+    $first = Db::one("SELECT lat, lng FROM trip_locations WHERE trip_id = ?$since ORDER BY id LIMIT 1", $lastParams);
+    $routeRows = $demo ? Db::all("SELECT lat, lng FROM trip_locations WHERE trip_id = ?$since ORDER BY id DESC LIMIT 500", $lastParams) : [];
+    $route = array_map(static fn(array $p): array => ['lat' => (float)$p['lat'], 'lng' => (float)$p['lng']], array_reverse($routeRows));
     $live = $last ? self::isLive((int)$last['age'], $last['accuracy_m'] !== null ? (int)$last['accuracy_m'] : null, $maxAge, $maxAcc) : false;
     $pos = $live ? $last : $reliable;                                   // never present an old point as live
     $school = ['lat' => (float)$g['lat'], 'lng' => (float)$g['lng']];
@@ -41,8 +47,10 @@ final class TripState {
       'trip_id' => (int)$trip['id'], 'status' => $trip['status'], 'is_demo' => (bool)$trip['is_demo'], 'started_at' => $trip['started_at'],
       'group' => ['id' => (int)$trip['group_id'], 'name' => $g['name']],
       'school' => ['name' => $g['school_name'], 'lat' => $school['lat'], 'lng' => $school['lng']],
-      'driver' => ['name' => Names::full($drv['full_name']), 'vehicle' => trim(($drv['colour'] ? $drv['colour'] . ' ' : '') . $drv['make'] . ' ' . $drv['model']), 'plate' => $drv['plate_display']],
-      'position' => $posf, 'live' => $live, 'age_seconds' => $pos ? (int)$pos['age'] : null,
+      'demo_houses' => $demoPlan['houses'],
+      'demo_route' => array_map(static fn(array $p): array => ['lat' => (float)$p['lat'], 'lng' => (float)$p['lng']], $demoPlan['steps']),
+      'driver' => ['name' => Names::short($drv['full_name']), 'vehicle' => trim(($drv['colour'] ? $drv['colour'] . ' ' : '') . $drv['make'] . ' ' . $drv['model']), 'plate' => $drv['plate_display']],
+      'position' => $posf, 'route' => $route, 'live' => $live, 'age_seconds' => $pos ? (int)$pos['age'] : null,
       'stale' => !$live && $pos !== null && $trip['status'] === 'live', 'no_signal' => $pos === null && $trip['status'] === 'live',
       'progress' => round(self::progress($first ? ['lat' => (float)$first['lat'], 'lng' => (float)$first['lng']] : null, $posf, $school), 3),
       'eta_minutes' => ($live && $dist !== null) ? max(1, (int)round($dist / 25 * 60)) : null,           // rough: 25 km/h city average

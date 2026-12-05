@@ -46,7 +46,7 @@ ridebuddy/
 
 ## API summary
 Responses: `{ok, data, server_time}` or `{ok:false, error:{code,message,fields}}`. Header `X-Auth-Token`. Statuses: 400/422 validation, 401, 403, 404, 409, 429, 500.
-Everything is routed in `backend/public/index.php` (one table, easy to read). Groups: `/auth/*`, `/me/*`, `/verification/*`, `/vehicles`, `/children/*`, `/schools/search`, `/matches`, `/notifications/*`, `/conversations/*`, `/blocks`, `/reports`, `/groups/*`, `/trips/*`, `/home`, `/share/{token}` (public, read-only), `/privacy/*`, `/admin/*` (staff tokens only; a user token is rejected there and vice versa).
+Everything is routed in `backend/public/index.php` (one table, easy to read). Groups: `/auth/*`, `/me/*`, `/verification/*`, `/vehicles`, `/children/*`, `/schools/search`, `/locations/search`, `/matches`, `/notifications/*`, `/conversations/*`, `/blocks`, `/reports`, `/groups/*`, `/trips/*`, `/routes/*`, `/home`, `/share/{token}` (public, read-only), `/privacy/*`, `/admin/*` (staff tokens only; a user token is rejected there and vice versa).
 Example: `curl -X POST http://localhost/ridebuddy/backend/public/api/auth/login -H "Content-Type: application/json" -d '{"phone":"09770000001","password":"Demo#2026pass"}'`
 
 ## Scheduled job
@@ -59,5 +59,5 @@ Example: `curl -X POST http://localhost/ridebuddy/backend/public/api/auth/login 
 - **No Three.js on the landing page.** Earlier you chose to remove the 3D scene because it slowed the site, so the hero uses a light SVG family car that drives across as you scroll (GSAP + Lenis). Say the word if you want Three.js back.
 - **Minors never self-register.** Under-18 children are profiles created by a guardian; a parent may optionally create a limited login for them (phone confirmed by OTP). Students 18–20 can sign up themselves.
 - `verifications` is one table keyed by (user, layer) instead of one table per layer; duplicate ID/licence numbers are flagged for reviewers and block approval.
-- Burmese: all UI strings go through `t()` (English sentence = key). Add `i18n/my.js` and call `registerLocale('my', dict)`; no Burmese translations are included yet.
+- Language: use the **မြန်မာ / English** button to switch languages. The selection is saved in this browser; Burmese interface text uses the `frontend/src/i18n/my.js` catalog, with English fallback for untranslated text and server-generated messages.
 - SMS: only the DEMO provider works; `HttpSms` is a stub for your chosen gateway.

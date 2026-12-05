@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 
 gsap.registerPlugin(ScrollTrigger);
 

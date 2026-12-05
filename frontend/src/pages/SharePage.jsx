@@ -14,6 +14,7 @@ export default function SharePage() {
   return (<>
     <LanguageSwitcher className="language-switch--floating" />
     <MapView vehicle={s.position} live={s.live} school={s.school} summary={tripSummary(s)} />
+    <div className="language-switcher-floating"><LanguageSwitcher /></div>
     <div className="mapfloat"><GlassCard>
       <div className="row row--between"><strong>{t('{n}’s ride to {s}', { n: s.children[0]?.name, s: s.school.name })}</strong>{s.status === 'live' && <LiveBadge stale={!s.live} />}</div>
       <p style={{ margin: '6px 0 10px' }} aria-live="polite">{tripSummary(s)}</p>

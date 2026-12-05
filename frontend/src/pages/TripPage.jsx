@@ -22,12 +22,28 @@ export default function TripPage() {
   const gps = useRef(0);
   // Driver device: demo simulator (if enabled) or real GPS, roughly every 5 seconds.
   useEffect(() => {
-    if (!s?.is_driver || s.status !== 'live') return;
+    if (!s || s.status !== 'live') return;
     let stop = false, watch;
-    if (s.is_demo && cfg.data?.demo_gps) { const i = setInterval(() => api(`/demo/trips/${id}/tick`, { method: 'POST' }).catch(() => {}), 4000); return () => clearInterval(i); }
+    if (s.is_demo && cfg.data?.demo_gps) {
+      let timer, errorShown = false;
+      const tick = async () => {
+        try {
+          const result = await api(`/demo/trips/${id}/tick`, { method: 'POST' });
+          if (stop) return;
+          qc.invalidateQueries({ queryKey: ['trip', id] });
+          if (result.step >= result.of) clearInterval(timer);
+        } catch (e) {
+          if (!stop && !errorShown) { errorShown = true; toast(e.message, 'error'); }
+        }
+      };
+      tick();
+      timer = setInterval(tick, 4000);
+      return () => { stop = true; clearInterval(timer); };
+    }
+    if (!s.is_driver) return;
     if (navigator.geolocation) watch = navigator.geolocation.watchPosition((p) => { const now = Date.now(); if (now - gps.current < 5000 || stop) return; gps.current = now; api(`/trips/${id}/location`, { method: 'POST', body: { lat: p.coords.latitude, lng: p.coords.longitude, accuracy_m: Math.round(p.coords.accuracy) } }).catch(() => {}); }, () => toast(t('Turn on location so parents can follow the ride.'), 'error'), { enableHighAccuracy: true });
     return () => { stop = true; if (watch != null) navigator.geolocation.clearWatch(watch); };
-  }, [s?.is_driver, s?.status, s?.is_demo, cfg.data?.demo_gps, id]);
+  }, [s?.is_driver, s?.status, s?.is_demo, cfg.data?.demo_gps, id, qc, toast]);
 
   const checkin = async (child_id, event, code) => {
     setErr('');
@@ -38,8 +54,8 @@ export default function TripPage() {
   if (!s) return <div className="shell"><Skeleton h={80} /></div>;
   return (
     <>
-      <MapView vehicle={s.position} live={s.live} school={s.school} summary={tripSummary(s)} />
-      <div className="maptop"><Link className="btn btn--sm" style={{ background: '#fff' }} to="/home" state={{ mainTabBarNavigation: true }}>← {t('Back')}</Link>{s.status === 'live' && <GlassCard style={{ padding: '8px 14px' }}><LiveBadge stale={!s.live} /></GlassCard>}</div>
+      <MapView vehicle={s.position} live={s.live} school={s.school} route={s.route} demoRoute={s.demo_route} demoHouses={s.demo_houses} summary={tripSummary(s)} />
+      <div className="maptop"><Link className="btn btn--sm" style={{ background: '#fff' }} to="/home">← {t('Back')}</Link>{s.status === 'live' && <GlassCard style={{ padding: '8px 14px' }}><LiveBadge stale={!s.live} /></GlassCard>}</div>
       <div className="mapfloat">
         <GlassCard>
           <div className="row row--between"><strong>{s.school.name}</strong><span className="small mute">{s.driver.name} · {s.driver.plate}</span></div>

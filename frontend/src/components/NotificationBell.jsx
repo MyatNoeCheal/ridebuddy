@@ -25,6 +25,11 @@ export default function NotificationBell() {
         <motion.div className="glass menu" role="menu" initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{ duration: reduceMotion ? 0 : .18, ease: 'easeOut' }}>
+      <button className="iconbtn" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>{unread > 0 && <span className="dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="glass menu" role="menu">
           <div className="row row--between" style={{ padding: '4px 8px' }}><strong>{t('Notifications')}</strong>
             {unread > 0 && <button className="link" onClick={async () => { await api('/notifications/read-all', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['notifications'] }); }}>{t('Mark all read')}</button>}</div>
           {!data?.items?.length && <p className="mute" style={{ padding: 12 }}>{t('Nothing yet. We will tell you when something happens.')}</p>}

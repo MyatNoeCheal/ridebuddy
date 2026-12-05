@@ -513,6 +513,40 @@ CREATE TABLE data_requests (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- ===== ROUTING (demo road network used by the combined-trip planner) =====
+CREATE TABLE road_nodes (
+  id INT UNSIGNED PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  lat DECIMAL(9,6) NOT NULL,
+  lng DECIMAL(9,6) NOT NULL,
+  school_id BIGINT UNSIGNED NULL,                 -- the node where this school's gate is
+  FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE road_edges (
+  id INT UNSIGNED PRIMARY KEY,
+  node_a INT UNSIGNED NOT NULL,
+  node_b INT UNSIGNED NOT NULL,
+  distance_m INT UNSIGNED NOT NULL,
+  free_speed_kmh SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+  name VARCHAR(80) NOT NULL,
+  capacity_vehicles TINYINT UNSIGNED NOT NULL DEFAULT 8,   -- groups' vehicles per 15-min window before the road clogs
+  FOREIGN KEY (node_a) REFERENCES road_nodes(id) ON DELETE CASCADE,
+  FOREIGN KEY (node_b) REFERENCES road_nodes(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- delay_factor 1.0 = free flow, 2.0 = twice as slow, blocked = road closed in that time band
+CREATE TABLE edge_traffic (
+  edge_id INT UNSIGNED NOT NULL,
+  band ENUM('morning','afternoon') NOT NULL,      -- morning 06:30–09:30, afternoon 14:00–18:00, otherwise free flow
+  delay_factor DECIMAL(4,2) NOT NULL DEFAULT 1.00,
+  blocked TINYINT(1) NOT NULL DEFAULT 0,
+  note VARCHAR(120) NULL,
+  PRIMARY KEY (edge_id, band),
+  FOREIGN KEY (edge_id) REFERENCES road_edges(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- audit_log is append-only: triggers block UPDATE/DELETE

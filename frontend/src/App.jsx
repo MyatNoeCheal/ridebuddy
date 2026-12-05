@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthContext';
 import AppLayout from './layouts/AppLayout';
 import AuthPage from './pages/AuthPage';
@@ -11,6 +11,7 @@ import ProfilePage from './pages/ProfilePage';
 import ChildrenPage, { ChildDetailsPage } from './pages/ChildrenPage';
 import PrivacyPage from './pages/PrivacyPage';
 import { t, useLocale } from './i18n';
+import RoutePage from './pages/RoutePage';
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const TripPage = lazy(() => import('./pages/TripPage'));
 const SharePage = lazy(() => import('./pages/SharePage'));
@@ -27,6 +28,12 @@ function Private({ children, parentOnly }) {
 export default function App() {
   const locale = useLocale();
   useEffect(() => { document.title = t('RideBuddy – school runs your family can relax about'); }, [locale]);
+  const [, setLocaleRevision] = useState(0);
+  useEffect(() => {
+    const updateLocale = () => setLocaleRevision((revision) => revision + 1);
+    window.addEventListener('ridebuddy:locale-change', updateLocale);
+    return () => window.removeEventListener('ridebuddy:locale-change', updateLocale);
+  }, []);
   return (
     <Suspense fallback={null}><Routes>
       <Route path="/" element={<LandingPage />} />
@@ -43,6 +50,7 @@ export default function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/children" element={<Private parentOnly><ChildrenPage /></Private>} />
         <Route path="/children/:id" element={<Private parentOnly><ChildDetailsPage /></Private>} />
+        <Route path="/routes" element={<Private parentOnly><RoutePage /></Private>} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/trip/:id" element={<TripPage />} />
       </Route>
