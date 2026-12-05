@@ -4,6 +4,7 @@ import MapView from '../components/MapView';
 import { GlassCard, LiveBadge, ProgressBar, Skeleton } from '../components/ui';
 import { tripSummary } from './TripPage';
 import { t } from '../i18n';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 
 /** Public, read-only. No login, no contact details, no account info. */
 export default function SharePage() {
@@ -12,6 +13,7 @@ export default function SharePage() {
   if (!s) return <div className="shell"><Skeleton h={80} /></div>;
   return (<>
     <MapView vehicle={s.position} live={s.live} school={s.school} summary={tripSummary(s)} />
+    <div className="language-switcher-floating"><LanguageSwitcher /></div>
     <div className="mapfloat"><GlassCard>
       <div className="row row--between"><strong>{t('{n}’s ride to {s}', { n: s.children[0]?.name, s: s.school.name })}</strong>{s.status === 'live' && <LiveBadge stale={!s.live} />}</div>
       <p style={{ margin: '6px 0 10px' }} aria-live="polite">{tripSummary(s)}</p>

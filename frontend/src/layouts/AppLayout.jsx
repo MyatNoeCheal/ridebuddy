@@ -2,6 +2,7 @@ import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../auth/AuthContext';
 import MapView from '../components/MapView';
 import NotificationBell from '../components/NotificationBell';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
@@ -57,6 +58,7 @@ export default function AppLayout() {
   };
   const links = [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')]] : [])];
   const accountActions = <>
+    <LanguageSwitcher />
     <NotificationBell />
     <div style={{ position: 'relative' }}>
       <button className="iconbtn" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></svg></button>

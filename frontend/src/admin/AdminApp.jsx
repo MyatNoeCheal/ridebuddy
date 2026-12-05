@@ -4,12 +4,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, apiBlob, adminTokenStore, setUnauthorizedHandler } from '../api/client';
 import { useAdminOverview, useAdminQueue, useAdminCase } from '../api/hooks';
 import { t } from '../i18n';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 
 const S = (p) => ({ ...p, admin: true });
 function Login({ onIn }) {
   const [f, setF] = useState({ email: '', password: '', totp: '' }); const [setup, setSetup] = useState(null); const [err, setErr] = useState(''); const [needTotp, setNeed] = useState(false);
   const go = async (e) => { e.preventDefault(); setErr(''); try { const r = await api('/admin/login', S({ method: 'POST', body: f })); if (r.totp_setup_required) { setSetup(r); setNeed(true); } else { adminTokenStore.set(r.token); onIn(r.staff); } } catch (x) { if (x.extra?.totp_required) setNeed(true); setErr(x.message); } };
   return (<div className="adm"><div className="adm__main" style={{ maxWidth: 420, paddingTop: 80 }}><form className="card" onSubmit={go}>
+    <div className="language-switcher-row"><LanguageSwitcher /></div>
     <h1 style={{ fontSize: '1.5rem' }}>{t('RideBuddy staff')}</h1>{err && <div className="alert" role="alert">{err}</div>}
     <div className="field"><label htmlFor="e">{t('Email')}</label><input id="e" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="username" /></div>
     <div className="field"><label htmlFor="p">{t('Password')}</label><input id="p" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" /></div>
@@ -87,6 +89,6 @@ export default function AdminApp() {
   if (!ready) return null; if (!staff) return <Login onIn={setStaff} />;
   return (<div className="adm"><nav className="adm__bar" aria-label="Admin"><strong style={{ marginRight: 12 }}>RideBuddy Admin</strong>
     <NavLink to="/admin" end>{t('Overview')}</NavLink>{QUEUES().map(([k, l]) => <NavLink key={k} to={`/admin/queue/${k}`}>{l}</NavLink>)}<NavLink to="/admin/audit">{t('Audit')}</NavLink><span className="sp" />
-    <span>{staff.name} · {staff.role}</span><a href="#" onClick={async (e) => { e.preventDefault(); await api('/admin/logout', S({ method: 'POST' })).catch(() => {}); adminTokenStore.clear(); setStaff(null); }}>{t('Sign out')}</a></nav>
+    <LanguageSwitcher /><span>{staff.name} · {staff.role}</span><a href="#" onClick={async (e) => { e.preventDefault(); await api('/admin/logout', S({ method: 'POST' })).catch(() => {}); adminTokenStore.clear(); setStaff(null); }}>{t('Sign out')}</a></nav>
     <main className="adm__main"><Routes><Route index element={<Overview />} /><Route path="queue/:type" element={<Queue />} /><Route path="case/:kind/:id" element={<Case />} /><Route path="audit" element={<Audit />} /><Route path="*" element={<Navigate to="/admin" />} /></Routes></main></div>);
 }

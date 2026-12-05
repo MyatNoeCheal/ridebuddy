@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Input, Select, OTPInput } from '../components/ui';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
 
 export default function AuthPage() {
@@ -40,6 +41,7 @@ export default function AuthPage() {
       </section>
       <section className="auth__form">
         <form className="auth__box" onSubmit={submit} noValidate>
+          <div className="language-switcher-row"><LanguageSwitcher /></div>
           {showTabs && (
             <div className="tabs" role="tablist">
               {['login', 'signup'].map((m) => (

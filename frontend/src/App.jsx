@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthContext';
 import AppLayout from './layouts/AppLayout';
 import AuthPage from './pages/AuthPage';
@@ -25,6 +25,12 @@ function Private({ children, parentOnly }) {
   return children;
 }
 export default function App() {
+  const [, setLocaleRevision] = useState(0);
+  useEffect(() => {
+    const updateLocale = () => setLocaleRevision((revision) => revision + 1);
+    window.addEventListener('ridebuddy:locale-change', updateLocale);
+    return () => window.removeEventListener('ridebuddy:locale-change', updateLocale);
+  }, []);
   return (
     <Suspense fallback={null}><Routes>
       <Route path="/" element={<LandingPage />} />

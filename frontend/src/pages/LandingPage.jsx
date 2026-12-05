@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { t } from '../i18n';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,7 +43,7 @@ export default function LandingPage() {
   return (
     <div ref={root}>
       <header className="hero">
-        <nav className="pill-nav" aria-label={t('Main')}><span className="brand">Ride<b style={{ color: 'var(--coral)' }}>Buddy</b></span><a className="plain" href="#how">{t('How it works')}</a><Link className="btn btn--ghost btn--sm" to="/login">{t('Log in')}</Link></nav>
+        <nav className="pill-nav" aria-label={t('Main')}><span className="brand">Ride<b style={{ color: 'var(--coral)' }}>Buddy</b></span><a className="plain" href="#how">{t('How it works')}</a><LanguageSwitcher /><Link className="btn btn--ghost btn--sm" to="/login">{t('Log in')}</Link></nav>
         <div className="hero__body">
           <h1>{t('School runs your family can ')}<em>{t('relax about.')}</em></h1>
           <p className="lead">{t('Share the school run with verified parents who live near you. Every child is followed from pickup to the school gate, and every drop-off needs a code.')}</p>
