@@ -17,6 +17,7 @@ foreach (Db::all('SELECT id, storage_name FROM verification_documents WHERE dele
 $out['expired_verifications'] = Db::run("UPDATE verifications SET status='expired' WHERE status='approved' AND expires_at IS NOT NULL AND expires_at < CURDATE()");
 $out['tokens'] = Db::run('DELETE FROM auth_tokens WHERE expires_at < NOW() - INTERVAL 1 DAY OR revoked_at < NOW() - INTERVAL 1 DAY');
 $out['otps'] = Db::run('DELETE FROM otp_codes WHERE expires_at < NOW() - INTERVAL 1 DAY');
+$out['child_login_otps'] = Db::run('DELETE FROM connectChildOTP WHERE expires_at <= NOW()');
 $out['login_attempts'] = Db::run('DELETE FROM login_attempts WHERE created_at < NOW() - INTERVAL 2 DAY');
 $out['share_links'] = Db::run('DELETE FROM trusted_share_links WHERE expires_at < NOW() - INTERVAL 7 DAY');
 $out['dropoff_codes'] = Db::run('DELETE FROM dropoff_codes WHERE expires_at < NOW() - INTERVAL 1 DAY');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
@@ -10,7 +10,7 @@ import { Badge, BottomSheet, Button, EmptyState, Input, OTPInput, Skeleton, Erro
 import { t } from '../i18n';
 
 function AddChild({ open, onClose }) {
-  const qc = useQueryClient(); const [f, setF] = useState({ full_name: '', birth_date: '', grade: '', school: null }); const [err, setErr] = useState(null); const { refresh } = useAuth();
+  const qc = useQueryClient(); const [f, setF] = useState({ full_name: '', birth_date: '', grade: '', phone: '', school: null }); const [err, setErr] = useState(null); const [loginCode, setLoginCode] = useState(null); const [busy, setBusy] = useState(false); const { refresh } = useAuth();
   const reduceMotion = useReducedMotion();
   const [wide, setWide] = useState(() => window.innerWidth >= 760);
   const fe = err?.fields ?? {};
@@ -19,24 +19,31 @@ function AddChild({ open, onClose }) {
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
+  useEffect(() => { if (!open) setLoginCode(null); }, [open]);
   useEffect(() => {
     if (!open || !wide) return;
     const closeOnEscape = (event) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [open, wide, onClose]);
-  const form = <>
+  const form = loginCode ? <section className="stack" aria-live="polite">
+    <h3>{t('Child login code')}</h3>
+    <p className="mute">{t('Give this one-time code to your child. It expires in 10 minutes and can only be used once.')}</p>
+    <output aria-label={t('Six-digit child login code')} style={{ display: 'block', textAlign: 'center', fontSize: '2rem', fontWeight: 700, letterSpacing: '.3em', fontVariantNumeric: 'tabular-nums' }}>{loginCode}</output>
+    <Button size="lg" style={{ width: '100%' }} onClick={onClose}>{t('Done')}</Button>
+  </section> : <>
     {err && <div className="alert" role="alert">{err.message} {err.code === 'consent_required' && <Link to="/privacy">{t('Open Privacy')}</Link>}</div>}
     <Input id="cn" label={t('Full name')} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} error={fe.full_name} />
     <Input id="cb" type="date" label={t('Date of birth')} value={f.birth_date} onChange={(e) => setF({ ...f, birth_date: e.target.value })} error={fe.birth_date} />
+    <Input id="cp" type="tel" label={t('Child phone number (optional)')} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} error={fe.phone} autoComplete="tel" />
     <SchoolSearch value={f.school} onChange={(s) => setF({ ...f, school: s })} error={fe.school_id} />
     <Input id="cg" label={t('Grade (optional)')} value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })} />
-    <Button size="lg" style={{ width: '100%' }} onClick={async () => { setErr(null); try { await api('/children', { method: 'POST', body: { ...f, school_id: f.school?.id } }); qc.invalidateQueries({ queryKey: ['children'] }); refresh(); onClose(); } catch (e) { setErr(e); } }}>{t('Add child')}</Button>
+    <Button size="lg" loading={busy} style={{ width: '100%' }} onClick={async () => { setBusy(true); setErr(null); try { const body = new FormData(); body.set('full_name', f.full_name); body.set('birth_date', f.birth_date); body.set('grade', f.grade); body.set('phone', f.phone); body.set('school_id', f.school?.id ?? ''); const result = await api('/children', { method: 'POST', body }); setLoginCode(result.otp); qc.invalidateQueries({ queryKey: ['children'] }); refresh(); } catch (e) { setErr(e); } finally { setBusy(false); } }}>{t('Add child')}</Button>
   </>;
   if (!wide) return <BottomSheet open={open} onClose={onClose} title={t('Add a child')}>{form}</BottomSheet>;
   return <AnimatePresence>
     {open && <motion.section key="add-child" className="children-overlay-view" aria-labelledby="children-add-title"
-      initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: reduceMotion ? 0 : .28, ease: 'easeOut' }}>
+      initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: reduceMotion ? 0 : .48, ease: [.8, 0, .2, 1] }}>
       <header className="children-add-view__header">
         <button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={onClose}><span aria-hidden="true">←</span></button>
         <h2 id="children-add-title">{t('Add a child')}</h2>
@@ -50,7 +57,7 @@ function ProofSheet({ child, onClose }) {
   const qc = useQueryClient(); const toast = useToast(); const { refresh } = useAuth(); const [mode, setMode] = useState(null); const [ref, setRef] = useState(''); const [code, setCode] = useState(''); const [sent, setSent] = useState(null); const [err, setErr] = useState(null); const [file, setFile] = useState(null);
   const done = () => { qc.invalidateQueries({ queryKey: ['children'] }); refresh(); onClose(); };
   const run = async (fn) => { setErr(null); try { await fn(); } catch (e) { setErr(e); } };
-  return (<BottomSheet open={!!child} onClose={onClose} title={t('Prove you are {n}’s guardian', { n: child?.full_name.split(' ')[0] })}>
+  return (<BottomSheet open={!!child} onClose={onClose} title={t('Prove you are {n}’s guardian', { n: child?.full_name })}>
     {err && <div className="alert" role="alert">{err.message}</div>}
     {!mode && <div className="stack"><Button size="lg" onClick={() => setMode('otp')}>{t('Text a code to the number my school has')}</Button><Button size="lg" variant="ghost" onClick={() => setMode('doc')}>{t('Upload a school ID or letter')}</Button></div>}
     {mode === 'otp' && <><Input id="sr" label={t('Student number from the school')} value={ref} onChange={(e) => setRef(e.target.value)} />
@@ -68,25 +75,35 @@ function ChildRow({ c }) {
       <div className="children-row__summary">
         <span className="children-avatar" aria-hidden="true">👤</span>
         <div className="children-row__identity"><h3>{c.full_name}</h3></div>
+        <Badge tone={c.verification_status === 'Verified' ? 'ok' : 'warn'}>{t(c.verification_status === 'Verified' ? 'Verified' : 'Pending')}</Badge>
       </div>
     </div>
   );
 }
 
 export function ChildDetailsPage() {
-  const { id } = useParams(); const navigate = useNavigate(); const { data, isLoading, error, refetch } = useChildren();
-  const qc = useQueryClient(); const toast = useToast(); const { refresh } = useAuth();
-  const [proofOpen, setProofOpen] = useState(false); const [acct, setAcct] = useState(null); const [col, setCol] = useState({ full_name: '', phone: '', relationship: '' });
+  const { id } = useParams(); const navigate = useNavigate(); const { nestedPanelNavigation = false } = useOutletContext() || {}; const { data, isLoading, error, refetch } = useChildren(); const [wide, setWide] = useState(() => window.innerWidth >= 760);
+  const qc = useQueryClient(); const toast = useToast();
+  const [proofOpen, setProofOpen] = useState(false); const [loginCode, setLoginCode] = useState(null); const [loginCodeError, setLoginCodeError] = useState(''); const [codeBusy, setCodeBusy] = useState(false); const [col, setCol] = useState({ full_name: '', phone: '', relationship: '' });
+  useEffect(() => { const update = () => setWide(window.innerWidth >= 760); window.addEventListener('resize', update); return () => window.removeEventListener('resize', update); }, []);
+  const issueLoginCode = async (childId) => {
+    setCodeBusy(true); setLoginCodeError(''); setLoginCode(null);
+    try { const result = await api(`/children/${childId}/login-code`, { method: 'POST' }); setLoginCode(result.otp); }
+    catch (e) { setLoginCodeError(e.message); }
+    finally { setCodeBusy(false); }
+  };
   const back = () => navigate('/children', { replace: true, state: { mainTabBarNavigation: true, panelBackNavigation: true } });
   const backButton = <button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={back}><span aria-hidden="true">←</span></button>;
-  if (isLoading) return <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><Skeleton h={120} /></div>;
-  if (error) return <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><ErrorState error={error} retry={refetch} /></div>;
   const child = data?.children.find((item) => String(item.id) === id);
-  if (!child) return <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><EmptyState title={t('Child not found')} action={<Link className="btn btn--primary" to="/children" state={{ mainTabBarNavigation: true }}>{t('Back to My children')}</Link>} /></div>;
-  const status = child.status === 'approved' ? t('Linked') : child.status === 'rejected' ? t('Not approved') : t('Waiting for proof');
-  const tone = child.status === 'approved' ? 'ok' : child.status === 'rejected' ? 'danger' : 'warn';
-  return (
-    <div className="shell child-detail-page">
+  let content;
+  if (isLoading) content = <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><Skeleton h={120} /></div>;
+  else if (error) content = <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><ErrorState error={error} retry={refetch} /></div>;
+  else if (!child) content = <div className="shell child-detail-page"><header className="child-detail-page__header">{backButton}</header><EmptyState title={t('Child not found')} action={<Link className="btn btn--primary" to="/children" state={{ mainTabBarNavigation: true }}>{t('Back to My children')}</Link>} /></div>;
+  else {
+    const status = child.status === 'approved' ? t('Linked') : child.status === 'rejected' ? t('Not approved') : t('Waiting for proof');
+    const tone = child.status === 'approved' ? 'ok' : child.status === 'rejected' ? 'danger' : 'warn';
+    content = (
+      <div className="shell child-detail-page">
       <header className="child-detail-page__header">{backButton}<h1 className="headline">{child.full_name}</h1></header>
       <section className="card child-detail-card" aria-label={t('Child information')}>
         <div className="children-row__summary">
@@ -98,6 +115,7 @@ export function ChildDetailsPage() {
         </div>
         <dl className="child-detail-list">
           <div><dt>{t('School')}</dt><dd>{child.school_name || t('School not selected')}</dd></div>
+          {child.phone && <div><dt>{t('Phone number')}</dt><dd>{child.phone}</dd></div>}
           <div><dt>{t('Grade')}</dt><dd>{child.grade || t('Not provided')}</dd></div>
           <div><dt>{t('Account')}</dt><dd>{child.has_account ? t('Login created') : t('No login yet')}</dd></div>
         </dl>
@@ -105,11 +123,12 @@ export function ChildDetailsPage() {
       </section>
       <section className="stack child-detail-actions" aria-label={t('Child actions')}>
         {child.status !== 'approved' && child.proof_method !== 'adult_student_link' && <Button variant="ghost" onClick={() => setProofOpen(true)}>{t('Prove guardianship')}</Button>}
-        {child.status === 'approved' && child.is_minor && !child.has_account && !acct && <Button size="sm" variant="line" onClick={() => setAcct({ phone: '', password: '' })}>{t('Give {n} a login', { n: child.full_name.split(' ')[0] })}</Button>}
-        {acct && <div>
-          <Input id={`ap${child.id}`} type="tel" label={t('Child’s phone')} value={acct.phone} onChange={(e) => setAcct({ ...acct, phone: e.target.value })} />
-          <Input id={`aw${child.id}`} type="password" label={t('Password')} value={acct.password} onChange={(e) => setAcct({ ...acct, password: e.target.value })} />
-          <Button size="sm" onClick={async () => { try { const result = await api(`/children/${child.id}/account`, { method: 'POST', body: acct }); toast(result.note); setAcct(null); qc.invalidateQueries({ queryKey: ['children'] }); refresh(); } catch (e) { toast(e.message, 'error'); } }}>{t('Create login')}</Button>
+        {child.is_minor && <Button size="sm" variant="line" loading={codeBusy} onClick={() => issueLoginCode(child.id)}>{child.has_account ? t('Generate a new child login code') : t('Give {n} a login', { n: child.full_name })}</Button>}
+        {loginCodeError && <p className="err" role="alert">{loginCodeError}</p>}
+        {loginCode && <div className="card stack" role="status">
+          <strong>{t('Child login code')}</strong>
+          <output aria-label={t('Six-digit child login code')} style={{ display: 'block', textAlign: 'center', fontSize: '2rem', fontWeight: 700, letterSpacing: '.3em', fontVariantNumeric: 'tabular-nums' }}>{loginCode}</output>
+          <p className="mute">{t('Give this one-time code to your child. It expires in 10 minutes and can only be used once.')}</p>
         </div>}
         {child.status === 'approved' && <details className="child-detail-actions__collectors">
           <summary>{t('Authorised collectors')}</summary>
@@ -122,8 +141,10 @@ export function ChildDetailsPage() {
         </details>}
       </section>
       <ProofSheet child={proofOpen ? child : null} onClose={() => setProofOpen(false)} />
-    </div>
-  );
+      </div>
+    );
+  }
+  return wide || nestedPanelNavigation ? content : <BottomSheet open onClose={back} title={t('Child information')}>{content}</BottomSheet>;
 }
 
 function Collectors({ id }) {

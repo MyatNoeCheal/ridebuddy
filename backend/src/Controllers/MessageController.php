@@ -37,7 +37,7 @@ final class MessageController {
     foreach ($rows as &$r) {
       $o = Db::one('SELECT full_name FROM users WHERE id = ?', [$r['other_id']]);
       $last = Db::one('SELECT body, created_at FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', [$r['id']]);
-      $r['other_name'] = Names::short($o['full_name'] ?? 'Parent'); $r['last'] = $last; $r['incoming_request'] = $r['status'] === 'request' && (int)$r['requested_by_id'] !== $me;
+      $r['other_name'] = Names::full($o['full_name'] ?? 'Parent'); $r['last'] = $last; $r['incoming_request'] = $r['status'] === 'request' && (int)$r['requested_by_id'] !== $me;
       unset($r['other_id'], $r['requested_by_id']);
     }
     Http::json(['conversations' => $rows]);
@@ -58,7 +58,7 @@ final class MessageController {
     if ($existing && in_array($existing['status'], ['request', 'active'], true)) throw new ApiError(409, 'exists', 'You already have a conversation with this person.', [], ['conversation_id' => (int)$existing['id']]);
     if ($existing) throw new ApiError(403, 'declined', 'This person is not available for messages.');
     $cid = Db::tx(function () use ($a, $b, $me, $body) { $id = Db::insert("INSERT INTO conversations (user_a_id, user_b_id, requested_by_id, status) VALUES (?,?,?, 'request')", [$a, $b, $me]); self::store($id, $me, $body); return $id; });
-    Notify::send($to, 'message_request', Names::short($u['full_name']) . ' sent you a message request.', "/chat/$cid");
+    Notify::send($to, 'message_request', Names::full($u['full_name']) . ' sent you a message request.', "/chat/$cid");
     Http::json(['id' => $cid, 'status' => 'request'], 201);
   }
 
@@ -68,7 +68,7 @@ final class MessageController {
     if ($c['status'] !== 'request' || (int)$c['requested_by_id'] === $me) throw new ApiError(409, 'not_pending', 'There is no request to answer.');
     $acc = !empty(Http::body()['accept']);
     Db::run('UPDATE conversations SET status = ? WHERE id = ?', [$acc ? 'active' : 'declined', $c['id']]);
-    if ($acc) Notify::send((int)$c['requested_by_id'], 'message_accepted', Names::short($u['full_name']) . ' accepted your request.', '/chat/' . $c['id']);
+    if ($acc) Notify::send((int)$c['requested_by_id'], 'message_accepted', Names::full($u['full_name']) . ' accepted your request.', '/chat/' . $c['id']);
     Http::json(['status' => $acc ? 'active' : 'declined']);
   }
 
@@ -78,7 +78,7 @@ final class MessageController {
     $after = Guard::id('after_id');
     $msgs = Db::all('SELECT id, sender_id = ? AS mine, body, created_at FROM messages WHERE conversation_id = ? AND id > ? ORDER BY id LIMIT 100', [$me, $c['id'], $after]);
     $o = Db::one('SELECT id, full_name FROM users WHERE id = ?', [self::other($c, $me)]);
-    Http::json(['status' => $c['status'], 'other' => ['id' => (int)$o['id'], 'name' => Names::short($o['full_name'])], 'can_send' => $c['status'] === 'active', 'incoming_request' => $c['status'] === 'request' && (int)$c['requested_by_id'] !== $me, 'messages' => $msgs]);
+    Http::json(['status' => $c['status'], 'other' => ['id' => (int)$o['id'], 'name' => Names::full($o['full_name'])], 'can_send' => $c['status'] === 'active', 'incoming_request' => $c['status'] === 'request' && (int)$c['requested_by_id'] !== $me, 'messages' => $msgs]);
   }
 
   /** POST /conversations/{id}/messages {body} */
@@ -89,7 +89,7 @@ final class MessageController {
     if (Guard::blocked($me, $other) || Guard::isSuspended($other)) throw new ApiError(403, 'blocked', 'You cannot message this person.');
     $body = self::checkBody((string)(Http::body()['body'] ?? ''), $me, $other); self::sendOk($me);
     $id = self::store((int)$c['id'], $me, $body);
-    Notify::send($other, 'message', Names::short($u['full_name']) . ': ' . mb_substr($body, 0, 60), '/chat/' . $c['id']);
+    Notify::send($other, 'message', Names::full($u['full_name']) . ': ' . mb_substr($body, 0, 60), '/chat/' . $c['id']);
     Http::json(['id' => $id], 201);
   }
 

@@ -179,6 +179,7 @@ final class AdminController {
         $g = Db::one('SELECT * FROM guardianships WHERE id = ? FOR UPDATE', [$id]);
         if (!$g || $g['status'] !== 'pending') throw new ApiError(409, 'already_decided', 'This case has already been decided.');
         Db::run('UPDATE guardianships SET status=?, reviewed_by=?, decided_at=NOW(), decision_note=? WHERE id=?', [$decision === 'approve' ? 'approved' : ($decision === 'reject' ? 'rejected' : 'pending'), $staff['id'], $note ?: null, $id]);
+        Db::run('UPDATE dependentUsers SET VerificationStatus=? WHERE student_profile_id=?', [$decision === 'approve' ? 'Verified' : 'Pending', $g['student_profile_id']]);
         if ($decision === 'approve') { Db::run("UPDATE student_profiles SET school_proof_status='approved' WHERE id=?", [$g['student_profile_id']]); self::purgeDocs('guardianship_id', $id); }
         $notifyUser = (int)$g['parent_user_id']; $link = '/children';
         $msg = $decision === 'approve' ? 'Your child link was approved.' : ($decision === 'reject' ? 'Your child link was not approved. Open it to see why.' : 'We need more information to link your child.');

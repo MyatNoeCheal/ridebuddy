@@ -68,7 +68,7 @@ final class RouteController {
         if ($r['la'] === null) { $unmatched++; if ($isMe) $myCoordsMissing = true; continue; }
         $node = $snap((float)$r['la'], (float)$r['lo']); if ($node === null) { $unmatched++; if ($isMe) $myCoordsFar = true; continue; }
         if ((int)$r['parent_user_id'] === $me && $start === null) $start = $node;
-        $stops[$node]['who'][] = $own ? Names::first($r['child']) : null;
+        $stops[$node]['who'][] = $own ? Names::full($r['child']) : null;
         $stops[$node]['groups'][$g['name']] = true;
       }
     }

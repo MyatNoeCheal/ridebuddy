@@ -44,7 +44,7 @@ final class DiscoveryController {
       $score = Ranking::score($same, $km, $dt);
       $online = $r['presence_opt_in'] && $r['last_heartbeat_at'] && strtotime($r['last_heartbeat_at']) > time() - 120;
       if (!isset($out[$r['id']]) || $score > $out[$r['id']]['score']) {
-        $out[$r['id']] = ['user_id' => (int)$r['id'], 'name' => Names::short($r['full_name']), 'same_school' => $same, 'school_name' => $s['name'],
+        $out[$r['id']] = ['user_id' => (int)$r['id'], 'name' => Names::full($r['full_name']), 'same_school' => $same, 'school_name' => $s['name'],
           'distance' => Geo::band($km), 'start_time_diff_min' => (int)$dt, 'online' => (bool)$online, 'score' => $score];
       }
     }

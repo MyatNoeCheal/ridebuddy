@@ -23,14 +23,14 @@ function Thread({ id }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['messages', id] });
   const send = async (e) => { e.preventDefault(); setErr(null); try { await api(`/conversations/${id}/messages`, { method: 'POST', body: { body } }); setBody(''); refresh(); } catch (x) { setErr(x); } };
   if (error) return <ErrorState error={error} />; if (!data) return <Skeleton h={120} />;
-  return (<div>
-    <div className="row row--between"><h2 style={{ fontSize: '1.4rem' }}><PhotoFrame name={data.other.name} size={32} /> {data.other.name}</h2>
+  return (<div className="chat-thread">
+    <div className="row row--between chat-thread__header"><h2 style={{ fontSize: '1.4rem' }}><PhotoFrame name={data.other.name} size={32} /> {data.other.name}</h2>
       <div className="row"><Button size="sm" variant="line" onClick={() => setRep(true)}>{t('Report')}</Button><Button size="sm" variant="danger" onClick={async () => { if (confirm(t('Block this person? They will not be able to message you.'))) { await api('/blocks', { method: 'POST', body: { user_id: data.other.id } }); toast(t('Blocked')); refresh(); qc.invalidateQueries({ queryKey: ['conversations'] }); } }}>{t('Block')}</Button></div></div>
-    <div className="bubbles" aria-live="polite">{data.messages.map((m) => <div key={m.id} className={`bubble${m.mine ? ' bubble--me' : ''}`}>{m.body}</div>)}<div ref={end} /></div>
-    {data.incoming_request && <div className="card"><p>{t('{n} would like to message you.', { n: data.other.name })}</p><div className="row"><Button onClick={async () => { await api(`/conversations/${id}/respond`, { method: 'POST', body: { accept: true } }); refresh(); qc.invalidateQueries({ queryKey: ['conversations'] }); }}>{t('Accept')}</Button><Button variant="ghost" onClick={async () => { await api(`/conversations/${id}/respond`, { method: 'POST', body: { accept: false } }); qc.invalidateQueries({ queryKey: ['conversations'] }); }}>{t('Decline')}</Button></div></div>}
-    {data.status === 'request' && !data.incoming_request && <p className="mute">{t('Waiting for them to accept your request.')}</p>}
-    {data.status === 'blocked' && <p className="mute">{t('This conversation is blocked.')}</p>}
-    {data.can_send && <form onSubmit={send}><ConsentHint e={err} /><div className="row" style={{ flexWrap: 'nowrap' }}><input aria-label={t('Message')} style={{ flex: 1, minHeight: 52, borderRadius: 26, border: '1.5px solid var(--line)', padding: '0 18px', font: 'inherit' }} maxLength={500} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('Write a message')} /><Button type="submit" disabled={!body.trim()}>{t('Send')}</Button></div></form>}
+    <div className="bubbles chat-thread__messages" aria-live="polite">{data.messages.map((m) => <div key={m.id} className={`bubble${m.mine ? ' bubble--me' : ''}`}>{m.body}</div>)}<div ref={end} /></div>
+    {data.incoming_request && <div className="card chat-thread__notice"><p>{t('{n} would like to message you.', { n: data.other.name })}</p><div className="row"><Button onClick={async () => { await api(`/conversations/${id}/respond`, { method: 'POST', body: { accept: true } }); refresh(); qc.invalidateQueries({ queryKey: ['conversations'] }); }}>{t('Accept')}</Button><Button variant="ghost" onClick={async () => { await api(`/conversations/${id}/respond`, { method: 'POST', body: { accept: false } }); qc.invalidateQueries({ queryKey: ['conversations'] }); }}>{t('Decline')}</Button></div></div>}
+    {data.status === 'request' && !data.incoming_request && <p className="mute chat-thread__notice">{t('Waiting for them to accept your request.')}</p>}
+    {data.status === 'blocked' && <p className="mute chat-thread__notice">{t('This conversation is blocked.')}</p>}
+    {data.can_send && <form className="chat-thread__composer" onSubmit={send}><ConsentHint e={err} /><div className="row chat-thread__composer-row"><input aria-label={t('Message')} style={{ flex: 1, minHeight: 52, borderRadius: 26, border: '1.5px solid var(--line)', padding: '0 18px', font: 'inherit' }} maxLength={500} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('Write a message')} /><Button type="submit" disabled={!body.trim()}>{t('Send')}</Button></div></form>}
     <ReportSheet open={rep} onClose={() => setRep(false)} conversationId={Number(id)} defaultCategory="messaging" />
   </div>);
 }
@@ -38,7 +38,7 @@ function Thread({ id }) {
 export default function ChatPage() {
   const { id } = useParams(); const [sp] = useSearchParams(); const to = sp.get('to'); const list = useConversations();
   return (
-    <div className="shell">
+    <div className={`shell chat-page${id ? ' chat-page--thread' : ''}`}>
       <h1 className="headline">{t('Chat')}</h1>
       {id ? <><p><Link to="/chat">← {t('All conversations')}</Link></p><Thread id={id} /></> : to ? <NewRequest to={to} /> : <>
         {list.isLoading && <Skeleton h={60} />}{list.error && <ErrorState error={list.error} retry={list.refetch} />}

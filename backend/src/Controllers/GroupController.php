@@ -65,14 +65,14 @@ final class GroupController {
     $m = self::member((int)$g['id'], $me, false);
     if (!$m) throw new ApiError(403, 'not_member', 'You are not part of this group.');
     $members = Db::all("SELECT m.status, m.student_profile_id child_id, sp.full_name child, pu.full_name parent, m.parent_user_id FROM group_members m JOIN student_profiles sp ON sp.id = m.student_profile_id JOIN users pu ON pu.id = m.parent_user_id WHERE m.group_id = ? AND m.status IN ('invited','requested','active')", [$g['id']]);
-    $mem = array_map(fn($x) => ['child' => $x['parent_user_id'] == $me ? Names::first($x['child']) : Names::short($x['child']), 'parent' => Names::short($x['parent']), 'status' => $x['status'], 'is_me' => (int)$x['parent_user_id'] === $me, 'child_id' => (int)$x['child_id'], 'parent_id' => (int)$x['parent_user_id']], $members);
-    $drivers = array_map(fn($d) => ['user_id' => (int)$d['user_id'], 'name' => Names::short($d['full_name']), 'vehicle' => trim($d['make'] . ' ' . $d['model']), 'plate' => $d['plate_display']],
+    $mem = array_map(fn($x) => ['child' => Names::full($x['child']), 'parent' => Names::full($x['parent']), 'status' => $x['status'], 'is_me' => (int)$x['parent_user_id'] === $me, 'child_id' => (int)$x['child_id'], 'parent_id' => (int)$x['parent_user_id']], $members);
+    $drivers = array_map(fn($d) => ['user_id' => (int)$d['user_id'], 'name' => Names::full($d['full_name']), 'vehicle' => trim($d['make'] . ' ' . $d['model']), 'plate' => $d['plate_display']],
       Db::all('SELECT d.user_id, u.full_name, v.make, v.model, v.plate_display FROM group_drivers d JOIN users u ON u.id = d.user_id JOIN vehicles v ON v.id = d.vehicle_id WHERE d.group_id = ? AND d.active = 1', [$g['id']]));
     $rota = Db::all("SELECT r.id, r.run_date, r.status, u.full_name, r.driver_user_id FROM driver_rota r JOIN users u ON u.id = r.driver_user_id WHERE r.group_id = ? AND r.run_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 14 DAY AND r.direction='to_school' ORDER BY r.run_date", [$g['id']]);
-    $rota = array_map(fn($r) => ['id' => (int)$r['id'], 'date' => $r['run_date'], 'status' => $r['status'], 'driver' => Names::short($r['full_name']), 'mine' => (int)$r['driver_user_id'] === $me], $rota);
+    $rota = array_map(fn($r) => ['id' => (int)$r['id'], 'date' => $r['run_date'], 'status' => $r['status'], 'driver' => Names::full($r['full_name']), 'mine' => (int)$r['driver_user_id'] === $me], $rota);
     $myKids = array_column(Db::all("SELECT student_profile_id id FROM group_members WHERE group_id = ? AND parent_user_id = ? AND status='active'", [$g['id'], $me]), 'id');
     $daily = [];
-    foreach ($myKids as $cid) { $d = Db::one('SELECT status, note FROM daily_status WHERE group_id = ? AND run_date = CURDATE() AND student_profile_id = ?', [$g['id'], $cid]); $c = Db::one('SELECT full_name FROM student_profiles WHERE id = ?', [$cid]); $daily[] = ['child_id' => (int)$cid, 'name' => Names::first($c['full_name']), 'status' => $d['status'] ?? 'unanswered', 'note' => $d['note'] ?? null]; }
+    foreach ($myKids as $cid) { $d = Db::one('SELECT status, note FROM daily_status WHERE group_id = ? AND run_date = CURDATE() AND student_profile_id = ?', [$g['id'], $cid]); $c = Db::one('SELECT full_name FROM student_profiles WHERE id = ?', [$cid]); $daily[] = ['child_id' => (int)$cid, 'name' => Names::full($c['full_name']), 'status' => $d['status'] ?? 'unanswered', 'note' => $d['note'] ?? null]; }
     $cut = (int)Config::get('daily_cutoff_minutes', 60);
     Http::json(['group' => self::summary($g) + ['vehicle' => trim($g['make'] . ' ' . $g['model']), 'is_creator' => (int)$g['creator_user_id'] === $me, 'agreement_version' => (int)$g['agreement_version']],
       'my_status' => $m['status'], 'is_driver' => (bool)Db::one('SELECT 1 FROM group_drivers WHERE group_id = ? AND user_id = ? AND active = 1', [$g['id'], $me]),
@@ -87,7 +87,7 @@ final class GroupController {
     $mine = self::member((int)$g['id'], (int)$u['id'], false);
     if (!$kids && !$mine) throw new ApiError(403, 'wrong_school', 'You need an approved child at this school to see this group.');
     $drv = Db::one('SELECT u.full_name FROM users u WHERE u.id = ?', [$g['creator_user_id']]);
-    Http::json(['group' => self::summary($g) + ['driver' => Names::short($drv['full_name']), 'vehicle' => trim($g['make'] . ' ' . $g['model'])], 'my_status' => $mine['status'] ?? null, 'my_children' => array_map(fn($k) => ['id' => (int)$k['id'], 'name' => Names::first($k['full_name'])], $kids)]);
+    Http::json(['group' => self::summary($g) + ['driver' => Names::full($drv['full_name']), 'vehicle' => trim($g['make'] . ' ' . $g['model'])], 'my_status' => $mine['status'] ?? null, 'my_children' => array_map(fn($k) => ['id' => (int)$k['id'], 'name' => Names::full($k['full_name'])], $kids)]);
   }
 
   /** GET /groups/open?child_id= – groups at the child's school with free seats */
@@ -110,7 +110,7 @@ final class GroupController {
       if (Cost::seatsFree((int)$veh['capacity'], self::activeKids((int)$g['id'])) < 1) throw new ApiError(409, 'group_full', 'This group is full.');
       if (Db::one("SELECT 1 FROM group_members WHERE group_id = ? AND student_profile_id = ? AND status IN ('invited','requested','active')", [$g['id'], $c['id']])) throw new ApiError(409, 'exists', 'Your child is already in or invited to this group.');
       Db::run("INSERT INTO group_members (group_id, parent_user_id, student_profile_id, status) VALUES (?,?,?, 'requested') ON DUPLICATE KEY UPDATE status='requested', parent_user_id=VALUES(parent_user_id)", [$g['id'], $me, $c['id']]);
-      Notify::send((int)$g['creator_user_id'], 'group_request', Names::short($u['full_name']) . ' asked to join ' . $g['name'] . '.', '/group/' . $g['id']);
+      Notify::send((int)$g['creator_user_id'], 'group_request', Names::full($u['full_name']) . ' asked to join ' . $g['name'] . '.', '/group/' . $g['id']);
     });
     Http::json(['status' => 'requested'], 201);
   }
@@ -124,7 +124,7 @@ final class GroupController {
     $kid = Db::one("SELECT sp.id FROM guardianships gu JOIN student_profiles sp ON sp.id = gu.student_profile_id WHERE gu.parent_user_id = ? AND gu.status='approved' AND sp.school_id = ? LIMIT 1", [$to, $g['school_id']]);
     if (!$kid) throw new ApiError(422, 'wrong_school', 'That family has no approved child at this school.');
     Db::run("INSERT INTO group_members (group_id, parent_user_id, student_profile_id, status) VALUES (?,?,?, 'invited') ON DUPLICATE KEY UPDATE status = IF(status IN ('left','removed'), 'invited', status)", [$g['id'], $to, $kid['id']]);
-    Notify::send($to, 'group_invite', Names::short($u['full_name']) . ' invited you to ' . $g['name'] . '.', '/group/' . $g['id']);
+    Notify::send($to, 'group_invite', Names::full($u['full_name']) . ' invited you to ' . $g['name'] . '.', '/group/' . $g['id']);
     Http::json(['invited' => true], 201);
   }
 
@@ -155,7 +155,7 @@ final class GroupController {
       Db::run("UPDATE group_members SET status='active', student_profile_id=?, agreement_accepted_at=NOW(), agreement_version=? WHERE id=?", [$c['id'], $g['agreement_version'], $m['id']]);
       $n = self::activeKids((int)$g['id']);
       if ($g['status'] === 'forming' && $n >= 2) Db::run("UPDATE ride_groups SET status='active' WHERE id = ?", [$g['id']]);
-      Notify::many(self::memberParents((int)$g['id']), 'group_accept', Names::short($u['full_name']) . ' joined ' . $g['name'] . '.', '/group/' . $g['id']);
+      Notify::many(self::memberParents((int)$g['id']), 'group_accept', Names::full($u['full_name']) . ' joined ' . $g['name'] . '.', '/group/' . $g['id']);
       return ['children' => $n, 'cost_per_child_mmk' => Cost::perChild((int)$g['monthly_cost_mmk'], $n)];
     });
     Http::json(['status' => 'active'] + $res);
@@ -167,7 +167,7 @@ final class GroupController {
     if ((int)$g['creator_user_id'] === $me) throw new ApiError(409, 'creator', 'The group creator can close the group instead of leaving.');
     Db::run("UPDATE group_members SET status='left' WHERE group_id = ? AND parent_user_id = ? AND status IN ('invited','requested','active')", [$g['id'], $me]);
     Db::run('UPDATE group_drivers SET active = 0 WHERE group_id = ? AND user_id = ?', [$g['id'], $me]);
-    Notify::send((int)$g['creator_user_id'], 'group_leave', Names::short($u['full_name']) . ' left ' . $g['name'] . '.', '/group/' . $g['id']);
+    Notify::send((int)$g['creator_user_id'], 'group_leave', Names::full($u['full_name']) . ' left ' . $g['name'] . '.', '/group/' . $g['id']);
     Http::json(['left' => true]);
   }
   /** POST /groups/{id}/close */
@@ -211,7 +211,7 @@ final class GroupController {
     $r = Db::one("SELECT * FROM driver_rota WHERE id = ? AND group_id = ? AND run_date >= CURDATE() AND status IN ('scheduled','swapped')", [(int)$p['rota_id'], $g['id']]);
     if (!$r) throw new ApiError(404, 'not_found', 'That run cannot be changed.');
     Db::run("UPDATE driver_rota SET driver_user_id = ?, status = 'swapped' WHERE id = ?", [$me, $r['id']]);
-    Notify::many(self::memberParents((int)$g['id']), 'driver_change', Names::short($u['full_name']) . ' will drive on ' . $r['run_date'] . '.', '/group/' . $g['id']);
+    Notify::many(self::memberParents((int)$g['id']), 'driver_change', Names::full($u['full_name']) . ' will drive on ' . $r['run_date'] . '.', '/group/' . $g['id']);
     Http::json(['driver_user_id' => $me]);
   }
   /** POST /groups/{id}/rota/{rota_id}/cannot-drive – hands over to the next eligible driver */
@@ -243,7 +243,7 @@ final class GroupController {
     Db::run('INSERT INTO daily_status (group_id, run_date, student_profile_id, status, note, responded_at) VALUES (?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE status=VALUES(status), note=VALUES(note), responded_at=NOW()', [$g['id'], $date, $m['student_profile_id'], $st, $note ?: null]);
     if ($st !== 'confirmed') {
       $r = Db::one("SELECT driver_user_id FROM driver_rota WHERE group_id = ? AND run_date = ? AND direction='to_school'", [$g['id'], $date]); $kid = Db::one('SELECT full_name FROM student_profiles WHERE id = ?', [$m['student_profile_id']]);
-      if ($r) Notify::send((int)$r['driver_user_id'], 'daily_status', Names::first($kid['full_name']) . ($st === 'absent' ? ' will be absent' : ' will be late') . " on $date." . ($note ? " $note" : ''), '/group/' . $g['id']);
+      if ($r) Notify::send((int)$r['driver_user_id'], 'daily_status', Names::full($kid['full_name']) . ($st === 'absent' ? ' will be absent' : ' will be late') . " on $date." . ($note ? " $note" : ''), '/group/' . $g['id']);
     }
     Http::json(['status' => $st]);
   }

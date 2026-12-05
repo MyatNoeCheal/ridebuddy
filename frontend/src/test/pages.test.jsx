@@ -21,7 +21,14 @@ const seen = async (re) => waitFor(() => expect(screen.getAllByText(re).length).
 
 describe('public pages', () => {
   it('landing renders the headline and sections', async () => { mount('/'); await seen(/relax about/i); expect(screen.getByText(/Built around safety/i)).toBeTruthy(); expect(screen.getByText(/40,000 MMK/)).toBeTruthy(); cleanup(); });
-  it('login page', async () => { sessionStorage.clear(); mount('/login'); await seen(/calmer/i); cleanup(); });
+  it('login page distinguishes parent sign-in from child login', async () => {
+    sessionStorage.clear();
+    mount('/login');
+    await seen(/calmer/i);
+    expect(screen.getByRole('heading', { name: 'Adult' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Child login' }).className).toContain('auth__child-link');
+    cleanup();
+  });
   it('redirects to home after a successful login', async () => {
     sessionStorage.clear();
     vi.spyOn(authApi, 'login').mockResolvedValue({ token: 'test-token' });
@@ -34,6 +41,30 @@ describe('public pages', () => {
       await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/home'));
     } finally {
       cleanup();
+      tokenStore.clear();
+      vi.restoreAllMocks();
+    }
+  });
+  it('child login uses a one-time code and saves a device secret', async () => {
+    sessionStorage.clear();
+    const childLogin = vi.spyOn(authApi, 'childLogin').mockResolvedValue({ token: 'child-token' });
+    vi.spyOn(authApi, 'me').mockResolvedValue({ user: { account_type: 'student', full_name: 'Demo Child' } });
+    try {
+      mount('/login');
+      fireEvent.click(await screen.findByRole('button', { name: 'Child login' }));
+      for (const [index, digit] of '012345'.split('').entries()) {
+        fireEvent.change(screen.getByLabelText(`Verification code ${index + 1}`), { target: { value: digit } });
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Log in with code' }));
+      await waitFor(() => expect(childLogin).toHaveBeenCalledOnce());
+      const [body] = childLogin.mock.calls[0];
+      expect(body.code).toBe('012345');
+      expect(body.device_secret).toMatch(/^[a-f0-9]{64}$/);
+      expect(document.cookie).toContain('rb_child_device=');
+      await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/home'));
+    } finally {
+      cleanup();
+      document.cookie = 'rb_child_device=; Max-Age=0; Path=/';
       tokenStore.clear();
       vi.restoreAllMocks();
     }

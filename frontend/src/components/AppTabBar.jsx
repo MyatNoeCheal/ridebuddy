@@ -1,4 +1,6 @@
+import { memo } from 'react';
 import { NavLink } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { t } from '../i18n';
 
 function TabIcon({ to }) {
@@ -10,12 +12,21 @@ function TabIcon({ to }) {
   return <svg {...common}><circle cx="9" cy="7" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 11a3 3 0 1 0 0-6M18 14a5 5 0 0 1 3 4.5V20" /></svg>;
 }
 
-export default function AppTabBar({ links }) {
+function AppTabBar({ links }) {
+  const reduceMotion = useReducedMotion();
+
   return (
     <nav className="app-tabs" aria-label={t('Main')}>
       {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/home'} state={{ mainTabBarNavigation: true }} aria-label={label} title={label}>
-        <span className="app-tabs__icon"><TabIcon to={to} /></span><span className="app-tabs__label">{label}</span>
+        {({ isActive }) => <>
+          <span className={`app-tabs__icon${isActive ? ' app-tabs__icon--active' : ''}`}>
+            {isActive && <motion.span layoutId="app-tabs-active-indicator" className="app-tabs__indicator" aria-hidden="true" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 40 }} />}
+            <TabIcon to={to} />
+          </span><span className="app-tabs__label">{label}</span>
+        </>}
       </NavLink>)}
     </nav>
   );
 }
+
+export default memo(AppTabBar);

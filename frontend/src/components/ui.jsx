@@ -1,5 +1,6 @@
 import { useRef, useEffect, createContext, useContext, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 
 export function Button({ variant = 'primary', size, loading, children, className = '', ...p }) {
@@ -57,7 +58,7 @@ export function ProgressRing({ value, size = 56, label }) {
 }
 export const PhotoFrame = ({ name, size = 44 }) => <span className="avatar" style={{ width: size, height: size }} aria-hidden="true">{(name || '?')[0]}</span>;
 export function ChildChip({ child, selected, onSelect }) {
-  return <button className="chip" aria-pressed={selected} onClick={() => onSelect(child.id)}><PhotoFrame name={child.full_name} size={36} />{child.full_name.split(' ')[0]}</button>;
+  return <button className="chip" aria-pressed={selected} onClick={() => onSelect(child.id)}><PhotoFrame name={child.full_name} size={36} />{child.full_name}</button>;
 }
 export const EmptyState = ({ title, children, action }) => <div className="empty"><h3>{title}</h3><p>{children}</p>{action}</div>;
 export const ErrorState = ({ error, retry }) => (
@@ -84,9 +85,9 @@ export function BottomSheet({ open, onClose, title, children }) {
     return () => window.removeEventListener('resize', update);
   }, []);
   const enterExit = panel
-    ? { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { duration: .28, ease: 'easeOut' } }
+    ? { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { duration: .48, ease: [.8, 0, .2, 1] } }
     : { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: { type: 'spring', damping: 30, stiffness: 320 } };
-  return (
+  const overlay = (
     <AnimatePresence>
       {open && <>
         <motion.div className={`scrim${panel ? ' scrim--panel' : ''}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
@@ -99,6 +100,7 @@ export function BottomSheet({ open, onClose, title, children }) {
       </>}
     </AnimatePresence>
   );
+  return panel ? overlay : createPortal(overlay, document.body);
 }
 
 const ToastCtx = createContext(() => {});

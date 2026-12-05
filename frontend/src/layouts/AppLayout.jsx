@@ -1,28 +1,54 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/AuthContext';
 import MapView from '../components/MapView';
 import NotificationBell from '../components/NotificationBell';
 import AppTabBar from '../components/AppTabBar';
 import { t } from '../i18n';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 
+function MobilePanelSheet({ locationKey, onClose, reduceMotion, nested, children }) {
+  const transition = reduceMotion ? { duration: 0 } : { duration: .48, ease: [.8, 0, .2, 1] };
+  return createPortal(<>
+    <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition} onClick={onClose} />
+    <motion.div className="panel-navigation-view panel-navigation-view--sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={transition}>
+      <header className="panel-navigation-view__header"><button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={onClose}><span aria-hidden="true">←</span></button></header>
+      <div className="panel-navigation-view__content">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={locationKey} className="panel-navigation-view__page" initial={nested ? { x: '100%' } : false} animate={{ x: 0 }} exit={{ x: '-12%', opacity: .8 }} transition={transition}>
+            {children}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  </>, document.body);
+}
+
 export default function AppLayout() {
-  const { user, signOut } = useAuth(); const nav = useNavigate(); const location = useLocation(); const { pathname } = location; const [menu, setMenu] = useState(false); const [panelWidth, setPanelWidth] = useState(() => pathname.startsWith('/children') ? 380 : 600); const [windowWidth, setWindowWidth] = useState(() => window.innerWidth); const [panelNavigation, setPanelNavigation] = useState(() => Boolean(location.state?.panelNavigation || pathname.startsWith('/children/'))); const [allowPanelExit, setAllowPanelExit] = useState(false); const [minimized, setMinimized] = useState(false); const [sheetSnap, setSheetSnap] = useState('peek'); const [sheetDragHeight, setSheetDragHeight] = useState(null); const sheetDrag = useRef(null); const previousLocation = useRef(location.key);
+  const { user, signOut } = useAuth(); const nav = useNavigate(); const location = useLocation(); const { pathname } = location;
+  const isMainTabPath = ['/home', '/find', '/chat', '/group', '/children'].includes(pathname);
+  const [menu, setMenu] = useState(false); const [panelWidth, setPanelWidth] = useState(() => pathname.startsWith('/children') ? 380 : 600); const [windowWidth, setWindowWidth] = useState(() => window.innerWidth); const [panelNavigation, setPanelNavigation] = useState(() => Boolean(location.state?.panelNavigation || pathname.startsWith('/children/') || (window.innerWidth <= 759 && !isMainTabPath && !pathname.startsWith('/trip/')))); const [allowPanelExit, setAllowPanelExit] = useState(false); const [minimized, setMinimized] = useState(false); const [sheetSnap, setSheetSnap] = useState('peek'); const [sheetDragHeight, setSheetDragHeight] = useState(null); const sheetDrag = useRef(null); const previousLocation = useRef(location.key); const previousMobileSheet = useRef(false);
   const reduceMotion = useReducedMotion();
   const isTrip = pathname.startsWith('/trip/');
   const isChildren = pathname.startsWith('/children');
   const isChildDetail = pathname.startsWith('/children/');
-  const showPanelNavigation = !location.state?.mainTabBarNavigation && (location.key !== previousLocation.current || panelNavigation);
+  const sheetSnapRef = useRef(sheetSnap);
+  sheetSnapRef.current = sheetSnap;
+  const nestedPanelNavigation = windowWidth <= 759 && location.key !== previousLocation.current && previousMobileSheet.current && !location.state?.mainTabBarNavigation;
+  const mobileChildSheet = isChildDetail && windowWidth <= 759 && !nestedPanelNavigation;
+  const showPanelNavigation = !mobileChildSheet && !location.state?.mainTabBarNavigation && (location.key !== previousLocation.current || panelNavigation);
   const showPanelTransitions = !location.state?.mainTabBarNavigation || location.state?.panelBackNavigation || allowPanelExit;
   const isParent = user?.account_type === 'adult';
-  const accountActionsInPanel = !isTrip && !minimized && (windowWidth <= 759 ? sheetSnap !== 'peek' : panelWidth + 148 > windowWidth);
+  const accountActionsInPanel = !isTrip && !minimized && windowWidth > 759 && panelWidth + 148 > windowWidth;
   useLayoutEffect(() => {
-    if (previousLocation.current === location.key) return;
-    previousLocation.current = location.key;
-    setPanelNavigation(!location.state?.mainTabBarNavigation);
-  }, [location.key, location.state]);
+    if (previousLocation.current !== location.key) {
+      previousLocation.current = location.key;
+      setPanelNavigation(!location.state?.mainTabBarNavigation);
+    }
+    previousMobileSheet.current = windowWidth <= 759 && !isTrip && !location.state?.mainTabBarNavigation && (showPanelNavigation || mobileChildSheet);
+  }, [location.key, location.state, windowWidth, isTrip, showPanelNavigation, mobileChildSheet]);
   const resizePanel = (event) => setPanelWidth(Math.max(300, Math.min(window.innerWidth - 40, event.clientX - 20)));
   const handlePanelBack = () => { setAllowPanelExit(true); nav(-1); };
   const adjustPanelWidth = (event) => {
@@ -31,8 +57,10 @@ export default function AppLayout() {
     setPanelWidth((width) => Math.max(300, Math.min(window.innerWidth - 40, width + (event.key === 'ArrowRight' ? 24 : -24))));
   };
   const startSheetDrag = (event) => {
-    const height = event.currentTarget.closest('.app__panel').getBoundingClientRect().height;
+    const panel = event.currentTarget.closest('.app__panel');
+    const height = panel.getBoundingClientRect().height;
     sheetDrag.current = { y: event.clientY, height };
+    panel.style.setProperty('--app-sheet-drag-height', `${height}px`);
     setSheetDragHeight(height);
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -40,12 +68,12 @@ export default function AppLayout() {
   const moveSheetDrag = (event) => {
     if (sheetDrag.current === null) return;
     const height = Math.max(96, Math.min(window.innerHeight, sheetDrag.current.height - (event.clientY - sheetDrag.current.y)));
-    setSheetDragHeight(height);
+    event.currentTarget.closest('.app__panel').style.setProperty('--app-sheet-drag-height', `${height}px`);
   };
   const finishSheetDrag = (event) => {
     if (sheetDrag.current === null) return;
     const distance = event.clientY - sheetDrag.current.y;
-    if (Math.abs(distance) <= 12) setSheetSnap((snap) => snap === 'full' ? 'peek' : 'full');
+    if (Math.abs(distance) <= 12) setSheetSnap((snap) => snap === 'peek' ? 'partial' : snap === 'full' ? 'peek' : 'full');
     else {
       const height = Math.max(96, Math.min(window.innerHeight, sheetDrag.current.height - distance));
       const presets = [
@@ -59,10 +87,10 @@ export default function AppLayout() {
     sheetDrag.current = null;
     setSheetDragHeight(null);
   };
-  useEffect(() => { if (isChildren) setSheetSnap('full'); }, [isChildren]);
+  useEffect(() => { if (isChildren && sheetSnapRef.current === 'peek') setSheetSnap('full'); }, [isChildren]);
   useEffect(() => { const updateWidth = () => setWindowWidth(window.innerWidth); window.addEventListener('resize', updateWidth); return () => window.removeEventListener('resize', updateWidth); }, []);
   useEffect(() => { if (!user?.is_adult) return; const h = () => api('/presence/heartbeat', { method: 'POST' }).catch(() => {}); h(); const i = setInterval(h, 60_000); return () => clearInterval(i); }, [user?.is_adult]);   // presence ~60 s (only sent if opted in)
-  const links = [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')], ['/children', t('My children')]] : [])];
+  const links = useMemo(() => [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')], ['/children', t('My children')]] : [])], [isParent, user?.is_adult]);
   const accountActions = <>
     <NotificationBell />
     <div style={{ position: 'relative' }}>
@@ -76,6 +104,7 @@ export default function AppLayout() {
       </div>}
     </div>
   </>;
+  const pageOutlet = <Outlet context={{ nestedPanelNavigation }} />;
   return (
     <div className={`app${isTrip ? '' : ' app--map-shell'}`}>
       {!isTrip && <MapView className="app__map" />}
@@ -96,7 +125,7 @@ export default function AppLayout() {
           onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) resizePanel(event); }}>
           <span className="app__resize-grip" aria-hidden="true" />
         </div>}
-        <header className={`topbar${accountActionsInPanel ? ' topbar--account-actions' : ''}`}>
+        <header className={`topbar${accountActionsInPanel ? ' topbar--account-actions' : ''}`} onClick={() => { if (sheetSnap === 'peek') setSheetSnap('partial'); }}>
           <span className="brand">Ride<b>Buddy</b></span>
           <AppTabBar links={links} />
           <div className="row" style={{ gap: 10, position: 'relative' }}>
@@ -108,13 +137,15 @@ export default function AppLayout() {
           {showPanelTransitions
             ? <AnimatePresence mode="wait" onExitComplete={() => setAllowPanelExit(false)}>
                 {showPanelNavigation
-                  ? <motion.div key={location.key} className="panel-navigation-view" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: reduceMotion ? 0 : .28, ease: 'easeOut' }}>
-                      {!isChildDetail && <header className="panel-navigation-view__header"><button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={handlePanelBack}><span aria-hidden="true">←</span></button></header>}
-                      <div className="panel-navigation-view__content"><Outlet /></div>
-                    </motion.div>
-                  : <div key={location.key}><Outlet /></div>}
+                  ? windowWidth <= 759
+                    ? <MobilePanelSheet key="mobile-panel-sheet" locationKey={location.key} onClose={handlePanelBack} reduceMotion={reduceMotion} nested={nestedPanelNavigation}><Outlet context={{ nestedPanelNavigation }} /></MobilePanelSheet>
+                    : <motion.div key={location.key} className="panel-navigation-view" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: reduceMotion ? 0 : .48, ease: [.8, 0, .2, 1] }}>
+                        {!isChildDetail && <header className="panel-navigation-view__header"><button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={handlePanelBack}><span aria-hidden="true">←</span></button></header>}
+                        <div className="panel-navigation-view__content"><Outlet context={{ nestedPanelNavigation }} /></div>
+                      </motion.div>
+                  : <div key={location.key}>{pageOutlet}</div>}
               </AnimatePresence>
-            : <div key={location.key}><Outlet /></div>}
+            : <div key={location.key}>{pageOutlet}</div>}
         </main>
       </div>
     </div>

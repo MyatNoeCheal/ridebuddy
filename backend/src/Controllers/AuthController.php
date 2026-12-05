@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace RideBuddy\Controllers;
-use RideBuddy\Core\{Db, Http, Validator, ApiError};
-use RideBuddy\Services\{Auth, Otp, RateLimiter};
+use RideBuddy\Core\{Db, Http, Validator, ApiError, Config};
+use RideBuddy\Services\{Auth, Otp, RateLimiter, ChildLogin};
 
 final class AuthController {
   /** POST /auth/register  {account_type, full_name, phone, password, birth_date} */
@@ -93,6 +93,69 @@ final class AuthController {
     if (!$u) throw new ApiError(422, 'otp_invalid', 'That code is not correct or has expired. Request a new one.');
     RateLimiter::recordLogin($phone, Http::ip(), true);
     Http::json(['user' => Auth::publicUser($u)] + Auth::issueToken('user', (int)$u['id'], $_SERVER['HTTP_USER_AGENT'] ?? null));
+  }
+
+  /** POST /auth/child-login {code, device_secret} */
+  public static function childLogin(): void {
+    $in = Http::body(); $v = new Validator($in);
+    $code = $v->otp();
+    $deviceSecret = (string)($in['device_secret'] ?? '');
+    if (!ChildLogin::validDeviceSecret($deviceSecret)) $v->fail('device_secret', 'Could not create a secure device key. Please try again.');
+    $v->check();
+    $ip = Http::ip();
+    $identifier = 'child:' . ChildLogin::codeHash($code);
+    RateLimiter::assertLoginAllowed($identifier, $ip);
+    $uid = Db::tx(function () use ($code, $deviceSecret) {
+      Db::run('DELETE FROM connectChildOTP WHERE expires_at <= NOW()');
+      $row = Db::one('SELECT o.ChildID, d.student_profile_id, sp.full_name, sp.birth_date, sp.user_id
+                      FROM connectChildOTP o
+                      JOIN dependentUsers d ON d.ChildID = o.ChildID
+                      JOIN student_profiles sp ON sp.id = d.student_profile_id
+                      WHERE o.OTP = ? AND o.used_at IS NULL AND o.expires_at > NOW() FOR UPDATE', [ChildLogin::codeHash($code)]);
+      if (!$row) return null;
+
+      $userId = (int)($row['user_id'] ?? 0);
+      if ($userId) {
+        $user = Db::one('SELECT account_type, status FROM users WHERE id = ?', [$userId]);
+        if (!$user || $user['account_type'] !== 'student' || $user['status'] !== 'active') {
+          throw new ApiError(403, 'child_login_unavailable', 'This child account is not available for login.');
+        }
+      } else {
+        $userId = Db::insert("INSERT INTO users (account_type, full_name, phone, password_hash, birth_date) VALUES ('student', ?, NULL, ?, ?)",
+          [$row['full_name'], password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), $row['birth_date']]);
+        if (Db::run('UPDATE student_profiles SET user_id = ? WHERE id = ? AND user_id IS NULL', [$userId, $row['student_profile_id']]) !== 1) {
+          throw new ApiError(409, 'child_account_conflict', 'This child account changed while logging in. Please try again.');
+        }
+      }
+
+      $deviceHash = ChildLogin::deviceHash($deviceSecret);
+      Db::run('UPDATE connectChildOTP SET deviceHash = ?, used_at = NOW() WHERE ChildID = ?', [$deviceHash, $row['ChildID']]);
+      Db::run('UPDATE dependentUsers SET deviceHash = ? WHERE ChildID = ?', [$deviceHash, $row['ChildID']]);
+      return $userId;
+    });
+    RateLimiter::recordLogin($identifier, $ip, $uid !== null);
+    if ($uid === null) throw new ApiError(401, 'otp_invalid', 'That code is not correct, has expired, or has already been used.');
+    $user = Db::one('SELECT * FROM users WHERE id = ?', [$uid]);
+    Http::json(['user' => Auth::publicUser($user)] + Auth::issueToken('user', (int)$uid, $_SERVER['HTTP_USER_AGENT'] ?? null));
+  }
+
+  /** POST /auth/child-device {device_secret} */
+  public static function childDevice(): void {
+    $in = Http::body(); $v = new Validator($in);
+    $deviceSecret = (string)($in['device_secret'] ?? '');
+    if (!ChildLogin::validDeviceSecret($deviceSecret)) $v->fail('device_secret', 'Could not read the saved device key.');
+    $v->check();
+    $ip = Http::ip();
+    $deviceHash = ChildLogin::deviceHash($deviceSecret);
+    $identifier = 'child-device:' . $deviceHash;
+    RateLimiter::assertLoginAllowed($identifier, $ip);
+    $user = Db::one("SELECT u.* FROM dependentUsers d
+                     JOIN student_profiles sp ON sp.id = d.student_profile_id
+                     JOIN users u ON u.id = sp.user_id
+                     WHERE d.deviceHash = ? AND d.deviceHash <> '' AND u.account_type = 'student' AND u.status = 'active'", [$deviceHash]);
+    RateLimiter::recordLogin($identifier, $ip, (bool)$user);
+    if (!$user) throw new ApiError(401, 'device_not_connected', 'This device is not connected to a child account. Use a login code from a parent.');
+    Http::json(['user' => Auth::publicUser($user)] + Auth::issueToken('user', (int)$user['id'], $_SERVER['HTTP_USER_AGENT'] ?? null));
   }
 
   /** POST /auth/password-reset {phone, code, new_password} – revokes every existing session. */
