@@ -6,7 +6,7 @@ import MapView from '../components/MapView';
 import NotificationBell from '../components/NotificationBell';
 import AppTabBar from '../components/AppTabBar';
 import LanguageSwitcher from '../components/LanguageSwitcher';
-import { t } from '../i18n';
+import { t, useLocale } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 
@@ -29,6 +29,7 @@ function MobilePanelSheet({ locationKey, onClose, reduceMotion, nested, children
 
 export default function AppLayout() {
   const { user, signOut } = useAuth(); const nav = useNavigate(); const location = useLocation(); const { pathname } = location;
+  const locale = useLocale();
   const isMainTabPath = ['/home', '/find', '/chat', '/group', '/children'].includes(pathname);
   const [menu, setMenu] = useState(false); const [panelWidth, setPanelWidth] = useState(() => pathname.startsWith('/children') ? 380 : 600); const [windowWidth, setWindowWidth] = useState(() => window.innerWidth); const [panelNavigation, setPanelNavigation] = useState(() => Boolean(location.state?.panelNavigation || pathname.startsWith('/children/') || (window.innerWidth <= 759 && !isMainTabPath && !pathname.startsWith('/trip/')))); const [allowPanelExit, setAllowPanelExit] = useState(false); const [minimized, setMinimized] = useState(false); const [sheetSnap, setSheetSnap] = useState('peek'); const [sheetDragHeight, setSheetDragHeight] = useState(null); const sheetDrag = useRef(null); const previousLocation = useRef(location.key); const previousMobileSheet = useRef(false);
   const reduceMotion = useReducedMotion();
@@ -91,7 +92,7 @@ export default function AppLayout() {
   useEffect(() => { if (isChildren && sheetSnapRef.current === 'peek') setSheetSnap('full'); }, [isChildren]);
   useEffect(() => { const updateWidth = () => setWindowWidth(window.innerWidth); window.addEventListener('resize', updateWidth); return () => window.removeEventListener('resize', updateWidth); }, []);
   useEffect(() => { if (!user?.is_adult) return; const h = () => api('/presence/heartbeat', { method: 'POST' }).catch(() => {}); h(); const i = setInterval(h, 60_000); return () => clearInterval(i); }, [user?.is_adult]);   // presence ~60 s (only sent if opted in)
-  const links = useMemo(() => [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')], ['/children', t('My children')]] : [])], [isParent, user?.is_adult]);
+  const links = useMemo(() => [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')], ['/children', t('My children')]] : [])], [isParent, user?.is_adult, locale]);
   const accountActions = <>
     <NotificationBell />
     <div style={{ position: 'relative' }}>

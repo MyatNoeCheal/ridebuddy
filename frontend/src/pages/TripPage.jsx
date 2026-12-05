@@ -39,7 +39,7 @@ export default function TripPage() {
   return (
     <>
       <MapView vehicle={s.position} live={s.live} school={s.school} summary={tripSummary(s)} />
-      <div className="maptop"><Link className="btn btn--sm" style={{ background: '#fff' }} to="/home">← {t('Back')}</Link>{s.status === 'live' && <GlassCard style={{ padding: '8px 14px' }}><LiveBadge stale={!s.live} /></GlassCard>}</div>
+      <div className="maptop"><Link className="btn btn--sm" style={{ background: '#fff' }} to="/home" state={{ mainTabBarNavigation: true }}>← {t('Back')}</Link>{s.status === 'live' && <GlassCard style={{ padding: '8px 14px' }}><LiveBadge stale={!s.live} /></GlassCard>}</div>
       <div className="mapfloat">
         <GlassCard>
           <div className="row row--between"><strong>{s.school.name}</strong><span className="small mute">{s.driver.name} · {s.driver.plate}</span></div>

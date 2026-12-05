@@ -47,7 +47,7 @@ export default function HomePage() {
   const reportCollapseStep = student && live ? 4 : live || (!student && h?.group) ? 2 : 1;
   useEffect(() => { if (!code) return; const i = setInterval(() => fetchCode(true), 240_000); return () => clearInterval(i); }, [code?.code, tr?.trip_id]);   // rotate before the 10-min expiry
   async function fetchCode(quiet) { try { setCode(await api(`/trips/${tr.trip_id}/dropoff-code?child_id=${activeChildId}`)); } catch (e) { if (!quiet) toast(e.message, 'error'); } }
-  const followCar = () => nav(`/trip/${tr.trip_id}`);
+  const followCar = () => nav(`/trip/${tr.trip_id}`, { state: { mainTabBarNavigation: true } });
   const act = async (fn, ok) => { setBusy(true); try { await fn(); if (ok) toast(ok); qc.invalidateQueries({ queryKey: ['home'] }); setSheet(null); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); } };
 
   if (!student && !kids.length) return <div className="shell"><EmptyState title={t('Add your first child')} action={<Link className="btn btn--primary" to="/children">{t('Add a child')}</Link>}>{t('Once your child is linked to their school, their journey appears here.')}</EmptyState></div>;
