@@ -87,7 +87,7 @@ export default function AppLayout() {
       const height = getSheetDragHeight(event.clientY);
       const presets = [
         { snap: 'peek', height: 96 },
-        { snap: 'partial', height: window.innerHeight * .75 },
+        { snap: 'partial', height: window.innerHeight * .68 },
         { snap: 'full', height: window.innerHeight },
       ];
       const nearest = presets.reduce((best, preset) => Math.abs(preset.height - height) < Math.abs(best.height - height) ? preset : best);
