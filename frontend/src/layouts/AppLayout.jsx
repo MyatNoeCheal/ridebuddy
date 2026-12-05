@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import MapView from '../components/MapView';
 import NotificationBell from '../components/NotificationBell';
 import AppTabBar from '../components/AppTabBar';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
@@ -100,6 +101,7 @@ export default function AppLayout() {
         <Link to="/profile" role="menuitem">{t('Profile & verification')}</Link>
         {isParent && <Link to="/children" role="menuitem">{t('My children')}</Link>}
         <Link to="/privacy" role="menuitem">{t('Privacy & data')}</Link>
+        <LanguageSwitcher className="language-switch--menu" />
         <button className="item" role="menuitem" onClick={async () => { await signOut(); nav('/'); }}>{t('Log out')}</button>
       </div>}
     </div>

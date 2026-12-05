@@ -22,7 +22,8 @@ export async function api(path, { method = 'GET', body, admin = false } = {}) {
   if (!res.ok || !json?.ok) {
     const e = json?.error ?? {};
     if (res.status === 401 && tok && e.code !== 'bad_credentials') { store.clear(); (admin ? handlers.admin : handlers.user)(); }
-    throw new ApiError(res.status, e.code ?? 'error', e.message ?? t('Something went wrong. Please try again.'), e.fields ?? {}, e);
+    const fields = Object.fromEntries(Object.entries(e.fields ?? {}).map(([field, message]) => [field, typeof message === 'string' ? t(message) : message]));
+    throw new ApiError(res.status, e.code ?? 'error', t(e.message ?? 'Something went wrong. Please try again.'), fields, e);
   }
   return json.data;
 }

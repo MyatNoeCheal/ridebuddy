@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Input, Select, OTPInput } from '../components/ui';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
 
 const CHILD_DEVICE_COOKIE = 'rb_child_device';
@@ -64,6 +65,7 @@ export default function AuthPage() {
       </section>
       <section className="auth__form">
         <form className="auth__box" onSubmit={submit} noValidate>
+          <div className="auth__locale"><LanguageSwitcher /></div>
           {showTabs && <h2 className="auth__section-title">{t('auth.adult.heading')}</h2>}
           {showTabs && (
             <div className="tabs" role="tablist">

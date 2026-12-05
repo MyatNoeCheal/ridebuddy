@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useAuth } from './auth/AuthContext';
 import AppLayout from './layouts/AppLayout';
 import AuthPage from './pages/AuthPage';
@@ -10,6 +10,7 @@ import { GroupList, GroupNew, GroupDetail } from './pages/GroupPage';
 import ProfilePage from './pages/ProfilePage';
 import ChildrenPage, { ChildDetailsPage } from './pages/ChildrenPage';
 import PrivacyPage from './pages/PrivacyPage';
+import { t, useLocale } from './i18n';
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const TripPage = lazy(() => import('./pages/TripPage'));
 const SharePage = lazy(() => import('./pages/SharePage'));
@@ -24,6 +25,8 @@ function Private({ children, parentOnly }) {
   return children;
 }
 export default function App() {
+  const locale = useLocale();
+  useEffect(() => { document.title = t('RideBuddy – school runs your family can relax about'); }, [locale]);
   return (
     <Suspense fallback={null}><Routes>
       <Route path="/" element={<LandingPage />} />

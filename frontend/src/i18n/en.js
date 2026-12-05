@@ -1,12 +1,14 @@
-// All UI strings live here. Add my.js (Burmese) later with the same keys – no component changes needed.
+// English catalog entries; other English sentences used as keys fall back to themselves.
 export default {
   'brand': 'RideBuddy',
+  'Admin': 'Admin', 'RideBuddy Admin': 'RideBuddy Admin',
   'nav.how': 'How it works', 'nav.login': 'Log in',
   'hero.title.a': 'School runs your family can ', 'hero.title.b': 'relax about.',
   'hero.body': 'Share the school run with verified parents who live near you. Every child is tracked from pickup to the school gate, and every drop-off needs a code.',
   'hero.find': 'Find a ride', 'hero.drive': 'I can drive',
   'auth.story.a': 'Welcome to a ', 'auth.story.b': 'calmer', 'auth.story.c': ' school run.',
   'auth.story.body': 'Verified adults. Protected drop-offs. Costs split fairly per child.',
+  'Switch to Burmese': 'Switch to Burmese', 'Switch to English': 'Switch to English',
   'auth.login': 'Log in', 'auth.signup': 'Sign up',
   'auth.adult.heading': 'Adult',
   'auth.type': 'I am a…', 'auth.type.adult': 'Parent', 'auth.type.student': 'Student (18–20)',

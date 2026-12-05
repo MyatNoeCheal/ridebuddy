@@ -7,6 +7,7 @@ import App from '../App';
 import { AuthProvider } from '../auth/AuthContext';
 import { ToastProvider } from '../components/ui';
 import { authApi, tokenStore } from '../api/client';
+import { setLocale } from '../i18n';
 
 async function login(phone) {
   const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, password: 'Demo#2026pass' }) });
@@ -23,11 +24,27 @@ describe('public pages', () => {
   it('landing renders the headline and sections', async () => { mount('/'); await seen(/relax about/i); expect(screen.getByText(/Built around safety/i)).toBeTruthy(); expect(screen.getByText(/40,000 MMK/)).toBeTruthy(); cleanup(); });
   it('login page distinguishes parent sign-in from child login', async () => {
     sessionStorage.clear();
+    setLocale('en');
     mount('/login');
     await seen(/calmer/i);
     expect(screen.getByRole('heading', { name: 'Adult' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Child login' }).className).toContain('auth__child-link');
     cleanup();
+  });
+  it('switches the login form language and remembers the choice', async () => {
+    sessionStorage.clear();
+    localStorage.removeItem('ridebuddy.language');
+    setLocale('en');
+    mount('/login');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Burmese' }));
+    expect(screen.getByRole('heading', { name: 'လူကြီး' })).toBeTruthy();
+    expect(screen.getByLabelText('ဖုန်းနံပါတ်')).toBeTruthy();
+    expect(localStorage.getItem('ridebuddy.language')).toBe('my');
+    fireEvent.click(screen.getByRole('button', { name: 'အင်္ဂလိပ်ဘာသာသို့ ပြောင်းမည်' }));
+    expect(screen.getByRole('heading', { name: 'Adult' })).toBeTruthy();
+    cleanup();
+    localStorage.removeItem('ridebuddy.language');
+    setLocale('en');
   });
   it('redirects to home after a successful login', async () => {
     sessionStorage.clear();
