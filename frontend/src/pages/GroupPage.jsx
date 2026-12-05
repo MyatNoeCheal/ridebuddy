@@ -29,10 +29,14 @@ export function GroupList() {
       <h1 className="headline headline--page">{t('Your groups')}</h1>
       {isLoading && <Skeleton h={80} />}{error && <ErrorState error={error} retry={refetch} />}
       {data?.groups.length === 0 && <EmptyState title={t('No group yet')} action={<Link className="btn btn--primary" to="/find">{t('Find a ride')}</Link>}>{t('Join a group of verified families or, if you can drive, start one.')}</EmptyState>}
-      <div className="cardgrid">{data?.groups.map((g) => (
-        <Link key={g.id} to={`/group/${g.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <div className="row row--between"><h3>{g.name}</h3><Badge tone={g.status === 'active' ? 'ok' : 'warn'}>{g.my_status === 'active' ? g.status : g.my_status}</Badge></div>
-          <div className="mute small">{g.school} Ã‚· {t('leaves {t}', { t: g.departure_time })} Ã‚· {mmk(g.cost_per_child_mmk)} {t('per child')}</div></Link>))}</div>
+      <div className="card list group-list">{data?.groups.map((g) => (
+        <Link key={g.id} to={`/group/${g.id}`} className="li group-list__item">
+          <div className="group-list__details">
+            <strong>{g.name}</strong>
+            <div className="mute small">{g.school} · {t('leaves {t}', { t: g.departure_time })} · {mmk(g.cost_per_child_mmk)} {t('per child')}</div>
+          </div>
+          <Badge tone={g.status === 'active' ? 'ok' : 'warn'}>{g.my_status === 'active' ? g.status : g.my_status}</Badge>
+        </Link>))}</div>
       {isDriver && <p style={{ marginTop: 20 }}><Link className="btn btn--dark" to="/group/new">{t('Start a group')}</Link></p>}
     </div>
   );
