@@ -54,7 +54,7 @@ export function GroupNew() {
       <Input id="gn" label={t('Group name')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={fe.name} />
       <SchoolSearch value={f.school} onChange={(s) => setF({ ...f, school: s })} error={fe.school_id} />
       <Select id="gc" label={t('Which child rides with you?')} value={f.child_id ?? ''} onChange={(e) => setF({ ...f, child_id: e.target.value })} error={fe.child_id} options={kids.map((k) => ({ value: k.id, label: k.full_name }))} />
-      <Select id="gv" label={t('Vehicle')} value={f.vehicle_id} onChange={(e) => setF({ ...f, vehicle_id: e.target.value })} error={fe.vehicle_id} options={approved.map((v) => ({ value: v.id, label: `${v.make} ${v.model} Ã‚· ${v.plate_display} (${v.capacity} seats)` }))} />
+      <Select id="gv" label={t('Vehicle')} value={f.vehicle_id} onChange={(e) => setF({ ...f, vehicle_id: e.target.value })} error={fe.vehicle_id} options={approved.map((v) => ({ value: v.id, label: `${v.make} ${v.model} · ${v.plate_display} (${v.capacity} seats)` }))} />
       <Input id="gm" type="number" label={t('Total monthly cost (MMK)')} hint={t('Split equally per child, not per family.')} value={f.monthly_cost_mmk} onChange={(e) => setF({ ...f, monthly_cost_mmk: e.target.value })} error={fe.monthly_cost_mmk} />
       <Input id="gt" type="time" label={t('Departure time')} value={f.departure_time} onChange={(e) => setF({ ...f, departure_time: e.target.value })} error={fe.departure_time} />
       <fieldset style={{ border: 0, padding: 0, margin: '0 0 16px' }}><legend style={{ fontWeight: 600, marginBottom: 6 }}>{t('School days')}</legend><div className="row">{DAYS.map((d) => <label key={d} className="chip" style={{ padding: '0 16px' }}><input type="checkbox" checked={f.school_days.includes(d)} onChange={(e) => setF({ ...f, school_days: e.target.checked ? [...f.school_days, d] : f.school_days.filter((x) => x !== d) })} /> {dayName(d)}</label>)}</div>{fe.school_days && <span className="err">{fe.school_days}</span>}</fieldset>
@@ -73,9 +73,9 @@ export function GroupDetail() {
   const g = data.group; const today = data.rota.find((r) => r.date === new Date().toISOString().slice(0, 10));
   return (
     <div className="shell shell--wide">
-      <p><Link to="/group">Ã¢â€ Â {t('Groups')}</Link></p>
+      <p><Link to="/group">← {t('Groups')}</Link></p>
       <div className="row row--between"><h1 className="headline headline--page" style={{ margin: 0 }}>{g.name}</h1><Badge tone={g.status === 'active' ? 'ok' : 'warn'}>{g.status === 'forming' ? t('Forming') : g.status === 'active' ? t('Active') : t('Closed')}</Badge></div>
-      <p className="mute">{g.school} Ã‚· {t('leaves {t}', { t: g.departure_time })} Ã‚· {g.school_days.map(dayName).join(', ')}</p>
+      <p className="mute">{g.school} · {t('leaves {t}', { t: g.departure_time })} · {g.school_days.map(dayName).join(', ')}</p>
 
       <div className="cols" style={{ marginTop: 18 }}><div>
       <div className="card"><h3>{t('Monthly cost')}</h3>
@@ -84,7 +84,7 @@ export function GroupDetail() {
 
       {data.my_status === 'invited' && <div className="card" style={{ marginTop: 14 }}><h3>{t('Group agreement')}</h3>
         <ul className="small"><li>{t('Costs are split equally per child at {c} per month.', { c: mmk(g.cost_per_child_mmk) })}</li><li>{t('Every driver is a verified adult with an approved vehicle.')}</li><li>{t('Drop-offs need a code from the collecting adult.')}</li><li>{t('Please confirm each day before the cut-off ({c}).', { c: data.cutoff_time })}</li></ul>
-        <Select id="ac" label={t('Which child?')} value={child} onChange={(e) => setChild(e.target.value)} options={[{ value: '', label: t('ChooseÃ¢â‚¬Â¦') }, ...kids.map((k) => ({ value: k.id, label: k.full_name }))]} />
+        <Select id="ac" label={t('Which child?')} value={child} onChange={(e) => setChild(e.target.value)} options={[{ value: '', label: t('Choose…') }, ...kids.map((k) => ({ value: k.id, label: k.full_name }))]} />
         <label className="row" style={{ marginBottom: 12 }}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {t('I have read and accept the agreement')}</label>
         <Button size="lg" disabled={!agree || !child} onClick={() => go(() => api(`/groups/${id}/agreement`, { method: 'POST', body: { child_id: Number(child), agree: true } }), t('Welcome to the group!'))}>{t('Accept and join')}</Button></div>}
       {data.my_status === 'requested' && <div className="alert alert--info" style={{ marginTop: 14 }}>{t('Your request is waiting for the driver to approve it.')}</div>}
@@ -101,7 +101,7 @@ export function GroupDetail() {
       </>}
 
       <h2 style={{ fontSize: '1.3rem', marginTop: 26 }}>{t('Drivers')}</h2>
-      <div className="card list">{data.drivers.map((d) => <div className="li" key={d.user_id}><span className="avatar">{d.name[0]}</span><div><strong>{d.name}</strong><div className="mute small">{d.vehicle} Ã‚· {d.plate}</div></div><Badge tone="ok">{t('Verified')}</Badge></div>)}</div>
+      <div className="card list">{data.drivers.map((d) => <div className="li" key={d.user_id}><span className="avatar">{d.name[0]}</span><div><strong>{d.name}</strong><div className="mute small">{d.vehicle} · {d.plate}</div></div><Badge tone="ok">{t('Verified')}</Badge></div>)}</div>
       {data.my_status === 'active' && !data.is_driver && veh.data?.vehicles.some((v) => v.status === 'approved') && <p><Button variant="ghost" onClick={() => go(() => api(`/groups/${id}/drivers`, { method: 'POST', body: { vehicle_id: veh.data.vehicles.find((v) => v.status === 'approved').id } }), t('You are now a driver in this group.'))}>{t('I can drive too')}</Button></p>}
 
       </div><div>
@@ -109,8 +109,8 @@ export function GroupDetail() {
       {data.rota.length === 0 && <p className="mute">{t('No runs planned yet.')}</p>}
       <div className="card list">{data.rota.map((r) => (
         <div className="li" key={r.id}><div style={{ flex: 1 }}><strong>{new Date(r.date + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</strong> <span className="mute">{r.driver}</span> {r.status === 'swapped' && <Badge tone="warn">{t('Swapped')}</Badge>}{r.status === 'cancelled' && <Badge tone="danger">{t('No driver')}</Badge>}</div>
-          {data.is_driver && !r.mine && r.status !== 'cancelled' && <Button size="sm" variant="ghost" onClick={() => go(() => api(`/groups/${id}/rota/${r.id}/volunteer`, { method: 'POST' }), t('You will drive.'))}>{t('IÃ¢â‚¬â„¢ll drive')}</Button>}
-          {(r.mine || g.is_creator) && r.status !== 'cancelled' && r.status !== 'done' && <Button size="sm" variant="line" onClick={() => go(() => api(`/groups/${id}/rota/${r.id}/cannot-drive`, { method: 'POST' }), t('The next driver has been asked.'))}>{t('CanÃ¢â‚¬â„¢t drive')}</Button>}</div>))}</div>
+          {data.is_driver && !r.mine && r.status !== 'cancelled' && <Button size="sm" variant="ghost" onClick={() => go(() => api(`/groups/${id}/rota/${r.id}/volunteer`, { method: 'POST' }), t('You will drive.'))}>{t('I’ll drive')}</Button>}
+          {(r.mine || g.is_creator) && r.status !== 'cancelled' && r.status !== 'done' && <Button size="sm" variant="line" onClick={() => go(() => api(`/groups/${id}/rota/${r.id}/cannot-drive`, { method: 'POST' }), t('The next driver has been asked.'))}>{t('Can’t drive')}</Button>}</div>))}</div>
 
       <h2 style={{ fontSize: '1.3rem', marginTop: 26 }}>{t('Families')}</h2>
       <div className="card list">{data.members.map((m, i) => <div className="li" key={i}><span className="avatar">{m.child[0]}</span><div style={{ flex: 1 }}><strong>{m.child}</strong><div className="mute small">{m.parent}{m.is_me ? ` (${t('you')})` : ''}</div></div>

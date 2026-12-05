@@ -790,7 +790,6 @@ button,input,select,textarea{outline-color:var(--blue)}
 .app__header-actions .iconbtn{width:58px;height:58px;border:1px solid rgba(226,232,240,.85);background:rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(15,23,42,.12);color:#20396f}
 .app__header-actions .iconbtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .app__header-actions .dot{top:-2px;right:-1px;width:27px;height:27px;border-radius:50%;font-size:.8rem}
-.app__panel .app__minimize{position:absolute;top:10px;right:10px;z-index:4}
 @media(max-width:759px){
   .app--map-shell .app__header,.app__header{grid-template-columns:1fr auto;grid-template-areas:"brand actions" "nav nav";gap:8px 12px;min-height:0;padding:8px 12px 10px}
   .app__header .brand{font-size:1.35rem}
