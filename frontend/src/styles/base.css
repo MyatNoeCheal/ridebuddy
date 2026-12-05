@@ -506,6 +506,7 @@ button,input,select,textarea{outline-color:var(--blue)}
   display:flex;
   align-items:center;
   gap:10px;
+  transition:right .48s cubic-bezier(.8,0,.2,1),transform .48s cubic-bezier(.8,0,.2,1);
 }
 .app__minimize{font-size:1.35rem}
 .app__restore{display:none}
@@ -646,6 +647,7 @@ button,input,select,textarea{outline-color:var(--blue)}
   body:has(.sheet:not(.sheet--panel),.panel-navigation-view--sheet) .app--map-shell::before{opacity:1}
   body:has(.sheet:not(.sheet--panel),.panel-navigation-view--sheet) .app--map-shell .app__panel{transform:scale(.86);transform-origin:center}
   body:has(.sheet:not(.sheet--panel),.panel-navigation-view--sheet) .app__map{transform:scale(.86);transform-origin:center}
+  body:has(.sheet:not(.sheet--panel),.panel-navigation-view--sheet) .app__account-actions{right:calc(7vw + 12px);transform:scale(.86);transform-origin:top right}
   .sheet:not(.sheet--panel){left:0;right:0;bottom:0;width:100%;max-width:none;margin:0;border-radius:28px 28px 0 0}
   .sheet .child-detail-page{max-width:none;margin:0;padding:0}
   .sheet .child-detail-page__header{display:none}
