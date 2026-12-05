@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { t } from '../i18n';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import { t } from '../i18n';
 
 gsap.registerPlugin(ScrollTrigger);
 

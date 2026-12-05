@@ -1,5 +1,6 @@
 import { useRef, useEffect, createContext, useContext, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 
 export function Button({ variant = 'primary', size, loading, children, className = '', ...p }) {
@@ -57,7 +58,7 @@ export function ProgressRing({ value, size = 56, label }) {
 }
 export const PhotoFrame = ({ name, size = 44 }) => <span className="avatar" style={{ width: size, height: size }} aria-hidden="true">{(name || '?')[0]}</span>;
 export function ChildChip({ child, selected, onSelect }) {
-  return <button className="chip" aria-pressed={selected} onClick={() => onSelect(child.id)}><PhotoFrame name={child.full_name} size={36} />{child.full_name.split(' ')[0]}</button>;
+  return <button className="chip" aria-pressed={selected} onClick={() => onSelect(child.id)}><PhotoFrame name={child.full_name} size={36} />{child.full_name}</button>;
 }
 export const EmptyState = ({ title, children, action }) => <div className="empty"><h3>{title}</h3><p>{children}</p>{action}</div>;
 export const ErrorState = ({ error, retry }) => (
@@ -73,27 +74,49 @@ export function UserCard({ name, subtitle, badges = [], action, online }) {
 export function StatusTimeline({ items }) {
   return <ol className="steps" aria-label={t('Progress')}>{items.map((i, k) => <li key={k}><strong>{i.title}</strong>{i.sub && <div className="mute small">{i.sub}</div>}</li>)}</ol>;
 }
-export const ActionDock = ({ children }) => <div className="dock" role="group" aria-label={t('Quick actions')}>{children}</div>;
+export const ActionDock = ({ children, inline = false }) => <div className={`dock${inline ? ' dock--inline' : ''}`} role="group" aria-label={t('Quick actions')}>{children}</div>;
 
 export function BottomSheet({ open, onClose, title, children }) {
+  const [panel, setPanel] = useState(() => window.innerWidth >= 760);
   useEffect(() => { if (!open) return; const k = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open, onClose]);
-  return (
+  useEffect(() => {
+    const update = () => setPanel(window.innerWidth >= 760);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  const enterExit = panel
+    ? { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { duration: .48, ease: [.8, 0, .2, 1] } }
+    : { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: { type: 'spring', damping: 30, stiffness: 320 } };
+  const overlay = (
     <AnimatePresence>
       {open && <>
-        <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-        <motion.div className="sheet" role="dialog" aria-modal="true" aria-label={title} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 320 }}>
-          <div className="sheet__grip" /><h2 style={{ fontSize: '1.4rem' }}>{title}</h2>{children}
+        <motion.div className={`scrim${panel ? ' scrim--panel' : ''}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+        <motion.div className={`sheet${panel ? ' sheet--panel' : ''}`} role="dialog" aria-modal="true" aria-label={title} {...enterExit}>
+          {panel
+            ? <header className="sheet__panel-header"><button className="iconbtn" type="button" aria-label={t('Back')} title={t('Back')} onClick={onClose}><span aria-hidden="true">←</span></button><h2>{title}</h2></header>
+            : <><div className="sheet__grip" /><h2 style={{ fontSize: '1.4rem' }}>{title}</h2></>}
+          {panel ? <div className="sheet__panel-content">{children}</div> : children}
         </motion.div>
       </>}
     </AnimatePresence>
   );
+  return panel ? overlay : createPortal(overlay, document.body);
 }
 
 const ToastCtx = createContext(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }) {
   const [items, setItems] = useState([]);
+  const reduceMotion = useReducedMotion();
   const push = useCallback((msg, tone) => { const id = Math.random(); setItems((s) => [...s, { id, msg, tone }]); setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), 4500); }, []);
   return (<ToastCtx.Provider value={push}>{children}
-    <div className="toasts" aria-live="polite">{items.map((i) => <div key={i.id} className={`toast${i.tone === 'error' ? ' toast--error' : ''}`} role="status">{i.msg}</div>)}</div></ToastCtx.Provider>);
+    <div className="toasts" aria-live="polite"><AnimatePresence initial={false}>
+      {items.map((i) => <motion.div key={i.id} layout className={`toast${i.tone === 'error' ? ' toast--error' : ''}`} role="status"
+        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -14, scale: .96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: .98 }}
+        transition={{ duration: reduceMotion ? 0 : .2, ease: 'easeOut' }}>
+        {i.msg}
+      </motion.div>)}
+    </AnimatePresence></div></ToastCtx.Provider>);
 }

@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { useHome } from '../api/hooks';
 import { api } from '../api/client';
-import { Button, ChildChip, EmptyState, Skeleton, ErrorState, LiveBadge, GlassCard, BottomSheet, useToast, Badge } from '../components/ui';
+import { Button, EmptyState, Skeleton, ErrorState, LiveBadge, GlassCard, BottomSheet, useToast, Badge, ActionDock } from '../components/ui';
 import ReportSheet from '../components/ReportSheet';
-import { ActionDock } from '../components/ui';
 import { t } from '../i18n';
 
 function Headline({ home }) {
@@ -21,6 +20,14 @@ function Headline({ home }) {
   if (home.next_run) return <h1 className="headline">{t('{name}’s next ride is', { name })} <span className="blue">{new Date(home.next_run + 'T00:00').toLocaleDateString(undefined, { weekday: 'long' })}</span></h1>;
   return <h1 className="headline">{t('No ride scheduled for {name}', { name })}</h1>;
 }
+function QuickActionIcon({ name }) {
+  const common = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false };
+  if (name === 'pin') return <svg {...common}><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+  if (name === 'check') return <svg {...common}><path d="m5 12 4 4L19 6" /></svg>;
+  if (name === 'flag') return <svg {...common}><path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0" /></svg>;
+  if (name === 'sos') return <svg {...common}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /><path d="m5.6 5.6 4.3 4.3m4.2 4.2 4.3 4.3m0-12.8-4.3 4.3m-4.2 4.2-4.3 4.3" /></svg>;
+  return null;
+}
 const reassure = (home) => {
   const tr = home.trip; const s = tr?.children?.[0]?.state;
   if (s === 'dropped_off') return t('Dropped off safely with the correct code.');
@@ -31,18 +38,30 @@ const reassure = (home) => {
 };
 
 export default function HomePage() {
-  const { user, kids, activeChildId, setActiveChild } = useAuth(); const student = user.account_type === 'student';
+  const { user, kids, activeChildId } = useAuth(); const student = user.account_type === 'student';
   const home = useHome(activeChildId, student); const nav = useNavigate(); const toast = useToast(); const qc = useQueryClient();
   const [sheet, setSheet] = useState(null); const [code, setCode] = useState(null); const [link, setLink] = useState(null); const [busy, setBusy] = useState(false);
   const h = home.data; const tr = h?.trip; const live = tr?.status === 'live';
+  const liveMapLabel = student ? t('Show on map') : t('Follow children');
+  const reportCollapseStep = student && live ? 4 : live || (!student && h?.group) ? 2 : 1;
   useEffect(() => { if (!code) return; const i = setInterval(() => fetchCode(true), 240_000); return () => clearInterval(i); }, [code?.code, tr?.trip_id]);   // rotate before the 10-min expiry
   async function fetchCode(quiet) { try { setCode(await api(`/trips/${tr.trip_id}/dropoff-code?child_id=${activeChildId}`)); } catch (e) { if (!quiet) toast(e.message, 'error'); } }
+  const followCar = () => nav(`/trip/${tr.trip_id}`, { state: { mainTabBarNavigation: true } });
   const act = async (fn, ok) => { setBusy(true); try { await fn(); if (ok) toast(ok); qc.invalidateQueries({ queryKey: ['home'] }); setSheet(null); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); } };
 
   if (!student && !kids.length) return <div className="shell"><EmptyState title={t('Add your first child')} action={<Link className="btn btn--primary" to="/children">{t('Add a child')}</Link>}>{t('Once your child is linked to their school, their journey appears here.')}</EmptyState></div>;
   return (
     <div className="shell">
-      {!student && <div className="chips" role="group" aria-label={t('Choose a child')}>{kids.map((c) => <ChildChip key={c.id} child={c} selected={c.id === activeChildId} onSelect={setActiveChild} />)}</div>}
+      <div className="home-action-strip">
+        {live && <Button className="home-action-strip__follow home-action-strip__step-1" aria-label={liveMapLabel} onClick={followCar}><QuickActionIcon name="pin" /><span className="home-action-strip__label home-action-strip__label--step-1">{liveMapLabel}</span></Button>}
+        {!student && h?.group && !live && <Button className="home-action-strip__follow home-action-strip__step-1" aria-label={t('Check in')} onClick={() => setSheet('checkin')}><QuickActionIcon name="check" /><span className="home-action-strip__label home-action-strip__label--step-1">{t('Check in')}</span></Button>}
+        {student && live && <Button variant="ghost" className="home-action-strip__step-2" aria-label={t('I’m on board')} onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_on_board' } }), t('Your family has been told you are on board.'))}><JourneyIcon name="car" /><span className="home-action-strip__label home-action-strip__label--step-2">{t('I’m on board')}</span></Button>}
+        {student && live && <Button variant="ghost" className="home-action-strip__step-3" aria-label={t('I arrived')} onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_arrived' } }), t('Your family has been told you arrived.'))}><QuickActionIcon name="check" /><span className="home-action-strip__label home-action-strip__label--step-3">{t('I arrived')}</span></Button>}
+        <ActionDock inline>
+          <Button variant="danger" className={`home-action-strip__danger home-action-strip__step-${reportCollapseStep}`} onClick={() => setSheet('report')} aria-label={t('Report')}><QuickActionIcon name="flag" /><span className={`home-action-strip__label home-action-strip__label--step-${reportCollapseStep}`}>{t('Report')}</span></Button>
+          <Button variant="danger" className="home-action-strip__danger-solid" onClick={() => setSheet('sos')} aria-label={t('SOS emergency')}><QuickActionIcon name="sos" /><span className="home-action-strip__label">SOS</span></Button>
+        </ActionDock>
+      </div>
       {home.isLoading && <><Skeleton h={48} /><div style={{ height: 12 }} /><Skeleton w="70%" /></>}
       {home.error && <ErrorState error={home.error} retry={home.refetch} />}
       {h && <>
@@ -61,17 +80,8 @@ export default function HomePage() {
               : <><p className="mute small">{t('Needed to confirm the drop-off. Only you can see it.')}</p><Button variant="ghost" onClick={() => fetchCode()}>{t('Show code')}</Button></>)
               : <p className="mute small">{t('Available during a live trip.')}</p>}</div>}
         </div>
-        {live && <p style={{ marginTop: 14 }}><Link className="btn btn--dark" to={`/trip/${tr.trip_id}`}>{t('Open live map')}</Link></p>}
         {h.group && <p className="small"><Link to={`/group/${h.group.id}`}>{h.group.name}</Link> · {t('leaves at {t}', { t: h.group.departure_time })}</p>}
       </>}
-
-      <ActionDock>
-        {student && live && <Button variant="ghost" onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_on_board' } }), t('Your family has been told you are on board.'))}>{t('I’m on board')}</Button>}
-        {student && live && <Button variant="ghost" onClick={() => act(() => api(`/trips/${tr.trip_id}/safety`, { method: 'POST', body: { action: 'self_arrived' } }), t('Your family has been told you arrived.'))}>{t('I arrived')}</Button>}
-        {!student && h?.group && <Button variant="primary" onClick={() => setSheet('checkin')}>{t('Check in')}</Button>}
-        <Button variant="line" style={{ background: '#fff' }} onClick={() => setSheet('report')}>{t('Report concern')}</Button>
-        <Button className="sos" onClick={() => setSheet('sos')} aria-label={t('SOS emergency')}>SOS</Button>
-      </ActionDock>
 
       <BottomSheet open={sheet === 'checkin'} onClose={() => setSheet(null)} title={t('Today’s ride for {name}', { name: h?.child.name })}>
         <p className="mute">{t('Let the driver know before the cut-off.')}</p>

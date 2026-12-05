@@ -9,9 +9,10 @@ import LanguageSwitcher from '../components/LanguageSwitcher';
 /** Public, read-only. No login, no contact details, no account info. */
 export default function SharePage() {
   const { token } = useParams(); const { data: s, error } = useSharedTrip(token);
-  if (error) return <div className="shell"><div className="card"><h1 style={{ fontSize: '1.8rem' }}>{t('This link is no longer active')}</h1><p className="mute">{t('It may have expired or been turned off by the person who shared it.')}</p></div></div>;
-  if (!s) return <div className="shell"><Skeleton h={80} /></div>;
+  if (error) return <><LanguageSwitcher className="language-switch--floating" /><div className="shell"><div className="card"><h1 style={{ fontSize: '1.8rem' }}>{t('This link is no longer active')}</h1><p className="mute">{t('It may have expired or been turned off by the person who shared it.')}</p></div></div></>;
+  if (!s) return <><LanguageSwitcher className="language-switch--floating" /><div className="shell"><Skeleton h={80} /></div></>;
   return (<>
+    <LanguageSwitcher className="language-switch--floating" />
     <MapView vehicle={s.position} live={s.live} school={s.school} summary={tripSummary(s)} />
     <div className="language-switcher-floating"><LanguageSwitcher /></div>
     <div className="mapfloat"><GlassCard>

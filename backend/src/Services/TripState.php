@@ -16,7 +16,7 @@ final class TripState {
   }
 
   /** @param int[]|null $childIds limit visible children (parents see only their own); null = all (driver) */
-  public static function build(array $trip, ?array $childIds): array {
+  public static function build(array $trip, ?array $childIds, bool $fullNames = true): array {
     $maxAge = (int)Config::get('gps.live_max_age_s', 20); $maxAcc = (int)Config::get('gps.max_accuracy_m', 50);
     $g = Db::one('SELECT g.name, g.school_id, s.name school_name, s.lat, s.lng FROM ride_groups g JOIN schools s ON s.id = g.school_id WHERE g.id = ?', [$trip['group_id']]);
     $demo = (bool)$trip['is_demo']; $since = $demo ? ' AND recorded_at >= ?' : '';
@@ -40,7 +40,7 @@ final class TripState {
     foreach ($kids as $k) {
       if ($childIds !== null && !in_array((int)$k['id'], $childIds, true)) continue;
       $ev = Db::one("SELECT event FROM trip_checkins WHERE trip_id = ? AND student_profile_id = ? AND event IN ('boarded','checkpoint','dropped_off') ORDER BY id DESC LIMIT 1", [$trip['id'], $k['id']]);
-      $out[] = ['id' => (int)$k['id'], 'name' => Names::first($k['full_name']), 'state' => $ev['event'] ?? ($k['daily'] === 'absent' ? 'absent' : 'waiting')];
+      $out[] = ['id' => (int)$k['id'], 'name' => $fullNames ? Names::full($k['full_name']) : Names::first($k['full_name']), 'state' => $ev['event'] ?? ($k['daily'] === 'absent' ? 'absent' : 'waiting')];
     }
     $drv = Db::one('SELECT u.full_name, v.make, v.model, v.colour, v.plate_display FROM users u JOIN vehicles v ON v.id = ? WHERE u.id = ?', [$trip['vehicle_id'], $trip['driver_user_id']]);
     return [

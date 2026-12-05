@@ -3,8 +3,8 @@ import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-
 import { useQueryClient } from '@tanstack/react-query';
 import { api, apiBlob, adminTokenStore, setUnauthorizedHandler } from '../api/client';
 import { useAdminOverview, useAdminQueue, useAdminCase } from '../api/hooks';
-import { t } from '../i18n';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import { t } from '../i18n';
 
 const S = (p) => ({ ...p, admin: true });
 function Login({ onIn }) {
@@ -87,7 +87,7 @@ export default function AdminApp() {
   const [staff, setStaff] = useState(null); const [ready, setReady] = useState(false);
   useEffect(() => { setUnauthorizedHandler(() => setStaff(null), 'admin'); if (!adminTokenStore.get()) return setReady(true); api('/admin/me', S({})).then((d) => setStaff(d.staff)).catch(() => {}).finally(() => setReady(true)); }, []);
   if (!ready) return null; if (!staff) return <Login onIn={setStaff} />;
-  return (<div className="adm"><nav className="adm__bar" aria-label="Admin"><strong style={{ marginRight: 12 }}>RideBuddy Admin</strong>
+  return (<div className="adm"><nav className="adm__bar" aria-label={t('Admin')}><strong style={{ marginRight: 12 }}>{t('RideBuddy Admin')}</strong>
     <NavLink to="/admin" end>{t('Overview')}</NavLink>{QUEUES().map(([k, l]) => <NavLink key={k} to={`/admin/queue/${k}`}>{l}</NavLink>)}<NavLink to="/admin/audit">{t('Audit')}</NavLink><span className="sp" />
     <LanguageSwitcher /><span>{staff.name} · {staff.role}</span><a href="#" onClick={async (e) => { e.preventDefault(); await api('/admin/logout', S({ method: 'POST' })).catch(() => {}); adminTokenStore.clear(); setStaff(null); }}>{t('Sign out')}</a></nav>
     <main className="adm__main"><Routes><Route index element={<Overview />} /><Route path="queue/:type" element={<Queue />} /><Route path="case/:kind/:id" element={<Case />} /><Route path="audit" element={<Audit />} /><Route path="*" element={<Navigate to="/admin" />} /></Routes></main></div>);

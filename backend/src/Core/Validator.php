@@ -12,8 +12,9 @@ final class Validator {
     if ($len < $min || $len > $max) $this->errors[$k] = $msg;
     return $v;
   }
-  public function phone(string $k = 'phone'): string {
+  public function phone(string $k = 'phone', bool $optional = false): string {
     $v = preg_replace('/[\s\-()]/', '', (string)($this->in[$k] ?? ''));
+    if ($optional && $v === '') return '';
     if (preg_match('/^(09|\+?959)\d{7,9}$/', $v)) {
       $v = preg_replace('/^(09|959)/', '+959', $v);       // normalise to +959…
       return $v;
@@ -33,11 +34,11 @@ final class Validator {
     if (!preg_match('/^\d{6}$/', $v)) $this->errors[$k] = 'Enter the 6-digit code.';
     return $v;
   }
-  public function birthDate(string $k = 'birth_date'): string {
+  public function birthDate(string $k = 'birth_date', string $msg = 'Enter your date of birth.'): string {
     $v = (string)($this->in[$k] ?? '');
     $d = \DateTime::createFromFormat('Y-m-d', $v);
     if (!$d || $d->format('Y-m-d') !== $v || $d > new \DateTime('today') || $d < new \DateTime('1900-01-01')) {
-      $this->errors[$k] = 'Enter your date of birth.'; return '';
+      $this->errors[$k] = $msg; return '';
     }
     return $v;
   }

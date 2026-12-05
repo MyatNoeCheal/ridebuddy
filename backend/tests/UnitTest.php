@@ -2,8 +2,8 @@
 // php backend/tests/UnitTest.php  – pure functions, no DB
 declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
-use RideBuddy\Services\{Totp, Cost, Geo, ContactFilter, Ranking, TripState, Names, Crypto};
-use RideBuddy\Core\Config;
+use RideBuddy\Services\{Totp, Cost, Geo, ContactFilter, Ranking, TripState, Names, Crypto, ChildLogin};
+use RideBuddy\Core\{ApiError, Config, Validator};
 Config::set(['secret_key' => 'unit-test-key-0123456789abcdef0123456789']);
 $f = 0; function t(string $n, bool $ok): void { global $f; echo ($ok ? 'PASS' : 'FAIL') . "  $n\n"; if (!$ok) $f++; }
 
@@ -23,6 +23,29 @@ t('Ranking: nearer wins within same school', Ranking::score(true, 0.5, 0) > Rank
 t('GPS live needs fresh AND accurate', TripState::isLive(5, 10) && !TripState::isLive(60, 10) && !TripState::isLive(5, 200) && !TripState::isLive(null, null));
 t('Progress clamps 0..1', TripState::progress(['lat' => 16.8, 'lng' => 96.15], ['lat' => 16.8167, 'lng' => 96.15], ['lat' => 16.8167, 'lng' => 96.15]) === 1.0);
 t('Short name hides surname', Names::short('Daw Hnin Si') === 'Daw S.' && Names::first('Maung Maung') === 'Maung');
+t('Full name preserves all name parts', Names::full('Daw Hnin Si') === 'Daw Hnin Si');
+$childDateError = false;
+try {
+  $validator = new Validator([]);
+  $validator->birthDate('birth_date', 'Enter your child\'s date of birth.');
+  $validator->check();
+} catch (ApiError $e) {
+  $childDateError = ($e->fields['birth_date'] ?? null) === 'Enter your child\'s date of birth.';
+}
+t('Child birth date validation uses child-specific message', $childDateError);
+$phoneValidator = new Validator(['phone' => '09 770 000 001']);
+$childPhone = $phoneValidator->phone('phone', true);
+$phoneValidator->check();
+t('Optional child phone accepts and normalises Myanmar numbers', $childPhone === '+959770000001');
+$emptyPhoneValidator = new Validator(['phone' => '']);
+$emptyChildPhone = $emptyPhoneValidator->phone('phone', true);
+$emptyPhoneValidator->check();
+t('Child phone can be omitted', $emptyChildPhone === '');
+$childCode = ChildLogin::newCode();
+t('Child login code is six digits', (bool)preg_match('/^\d{6}$/', $childCode));
+t('Child login code is stored as a keyed hash', ChildLogin::codeHash('012345') === hash_hmac('sha256', 'child-login|012345', 'unit-test-key-0123456789abcdef0123456789'));
+t('Child device secret must be 256-bit hex', ChildLogin::validDeviceSecret(str_repeat('a', 64)) && !ChildLogin::validDeviceSecret('short'));
+t('Child device secret is stored as a keyed hash', ChildLogin::deviceHash(str_repeat('a', 64)) === hash_hmac('sha256', 'child-device|' . str_repeat('a', 64), 'unit-test-key-0123456789abcdef0123456789'));
 $c = Crypto::encrypt('+959770000001'); t('AES-GCM roundtrip + tamper detection', Crypto::decrypt($c) === '+959770000001' && (function () use ($c) { try { Crypto::decrypt(substr($c, 0, -4) . 'AAAA'); return false; } catch (\Throwable) { return true; } })());
 t('ID hash normalises formatting', Crypto::idHash('ygn 1a-2345') === Crypto::idHash('YGN1A2345'));
 exit($f ? 1 : 0);

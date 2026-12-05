@@ -22,7 +22,8 @@ export async function api(path, { method = 'GET', body, admin = false } = {}) {
   if (!res.ok || !json?.ok) {
     const e = json?.error ?? {};
     if (res.status === 401 && tok && e.code !== 'bad_credentials') { store.clear(); (admin ? handlers.admin : handlers.user)(); }
-    throw new ApiError(res.status, e.code ?? 'error', e.message ?? t('Something went wrong. Please try again.'), e.fields ?? {}, e);
+    const fields = Object.fromEntries(Object.entries(e.fields ?? {}).map(([field, message]) => [field, typeof message === 'string' ? t(message) : message]));
+    throw new ApiError(res.status, e.code ?? 'error', t(e.message ?? 'Something went wrong. Please try again.'), fields, e);
   }
   return json.data;
 }
@@ -36,6 +37,8 @@ export const authApi = {
   register: (b) => api('/auth/register', { method: 'POST', body: b }),
   verify: (b) => api('/auth/verify-otp', { method: 'POST', body: b }),
   login: (b) => api('/auth/login', { method: 'POST', body: b }),
+  childLogin: (b) => api('/auth/child-login', { method: 'POST', body: b }),
+  childDevice: (b) => api('/auth/child-device', { method: 'POST', body: b }),
   requestOtp: (b) => api('/auth/otp/request', { method: 'POST', body: b }),
   reset: (b) => api('/auth/password-reset', { method: 'POST', body: b }),
   logout: () => api('/auth/logout', { method: 'POST' }),

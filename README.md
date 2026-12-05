@@ -13,7 +13,7 @@ ridebuddy/
 
 ## Run it (XAMPP, Windows)
 1. Copy this folder to `C:\xampp\htdocs\ridebuddy`. Start **Apache** and **MySQL** in XAMPP.
-2. phpMyAdmin → **Import** `database/schema.sql`, then `database/seed.sql`. (Creates a new `ridebuddy` database; your old `carpool` DB is untouched.)
+2. For a fresh install, phpMyAdmin → **Import** `database/schema.sql`, then `database/seed.sql`. `schema.sql` recreates the RideBuddy database; do not run it on an existing database. For an existing RideBuddy database, apply any unapplied files in `database/migrations/` in numeric order.
 3. Create the private config **outside** the web root: copy `backend/config/config.example.php` to `C:\xampp\ridebuddy-private\config.php` (a sibling of `htdocs`). Set `secret_key` to 64 random hex characters (`php -r "echo bin2hex(random_bytes(32));"`). Keep `env=development`, `sms.driver=demo`, `demo_gps=true` for the demo.
 4. Seed demo roster + sample documents: `C:\xampp\php\php.exe backend\cli\seed_extra.php` (run once; needs `RIDEBUDDY_CONFIG` env var only if your config is elsewhere).
 5. API check: http://localhost/ridebuddy/backend/public/api/health → `{"ok":true,...}`

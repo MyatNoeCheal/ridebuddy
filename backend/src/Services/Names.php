@@ -3,7 +3,8 @@ declare(strict_types=1);
 namespace RideBuddy\Services;
 
 final class Names {
-  /** "Daw Hnin Si" -> "Daw S." style: first token + last initial. Other families never see full names. */
+  public static function full(string $full): string { return trim($full); }
+  /** "Daw Hnin Si" -> "Daw S." for explicitly privacy-preserving contexts. */
   public static function short(string $full): string {
     $p = preg_split('/\s+/', trim($full)) ?: [$full];
     if (count($p) < 2) return $p[0];

@@ -1,22 +1,16 @@
-import { useEffect, useState } from 'react';
-import { getLocale, setLocale, t } from '../i18n';
+import { setLocale, t, useLocale } from '../i18n';
 
-export default function LanguageSwitcher() {
-  const [locale, setCurrentLocale] = useState(getLocale());
-  useEffect(() => {
-    const updateLocale = () => setCurrentLocale(getLocale());
-    window.addEventListener('ridebuddy:locale-change', updateLocale);
-    return () => window.removeEventListener('ridebuddy:locale-change', updateLocale);
-  }, []);
-  const nextLocale = locale === 'my' ? 'en' : 'my';
+export default function LanguageSwitcher({ className = '' }) {
+  const locale = useLocale();
+  const nextLocale = locale === 'en' ? 'my' : 'en';
   return (
     <button
       type="button"
-      className="language-switcher"
-      aria-label={t(locale === 'my' ? 'Switch to English' : 'Switch to Burmese')}
+      className={`language-switch${className ? ` ${className}` : ''}`}
+      aria-label={t(locale === 'en' ? 'Switch to Burmese' : 'Switch to English')}
       onClick={() => setLocale(nextLocale)}
     >
-      {locale === 'my' ? 'English' : 'မြန်မာ'}
+      {locale === 'en' ? 'မြန်မာ' : 'English'}
     </button>
   );
 }

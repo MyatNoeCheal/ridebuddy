@@ -16,7 +16,7 @@ try {
     'GET /config' => [T::class, 'publicConfig'],
     // auth
     'POST /auth/register' => [A::class, 'register'], 'POST /auth/otp/request' => [A::class, 'requestOtp'], 'POST /auth/verify-otp' => [A::class, 'verifyRegistration'],
-    'POST /auth/login' => [A::class, 'login'], 'POST /auth/login-otp' => [A::class, 'loginOtp'], 'POST /auth/password-reset' => [A::class, 'resetPassword'], 'POST /auth/logout' => [A::class, 'logout'],
+    'POST /auth/login' => [A::class, 'login'], 'POST /auth/login-otp' => [A::class, 'loginOtp'], 'POST /auth/child-login' => [A::class, 'childLogin'], 'POST /auth/child-device' => [A::class, 'childDevice'], 'POST /auth/password-reset' => [A::class, 'resetPassword'], 'POST /auth/logout' => [A::class, 'logout'],
     // me
     'GET /me' => [M::class, 'show'], 'GET /me/driver-eligibility' => [M::class, 'driverEligibility'],
     'POST /me/phone/request' => [M::class, 'phoneChangeRequest'], 'POST /me/phone/verify' => [M::class, 'phoneChangeVerify'],
@@ -28,7 +28,7 @@ try {
     // children
     'GET /children' => [C::class, 'index'], 'POST /children' => [C::class, 'add'],
     'POST /children/{id}/guardian/school-otp/request' => [C::class, 'schoolOtpRequest'], 'POST /children/{id}/guardian/school-otp/verify' => [C::class, 'schoolOtpVerify'], 'POST /children/{id}/guardian/document' => [C::class, 'guardianDocument'],
-    'GET /children/{id}/collectors' => [C::class, 'collectors'], 'POST /children/{id}/collectors' => [C::class, 'addCollector'], 'DELETE /children/{id}/collectors/{cid}' => [C::class, 'removeCollector'], 'POST /children/{id}/account' => [C::class, 'createChildAccount'],
+    'GET /children/{id}/collectors' => [C::class, 'collectors'], 'POST /children/{id}/collectors' => [C::class, 'addCollector'], 'DELETE /children/{id}/collectors/{cid}' => [C::class, 'removeCollector'], 'POST /children/{id}/login-code' => [C::class, 'loginCode'],
     // discovery
     'GET /schools/search' => [D::class, 'schools'], 'GET /locations/search' => [D::class, 'locations'], 'GET /matches' => [D::class, 'matches'],
     // notifications

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace RideBuddy\Controllers;
 use RideBuddy\Core\{Db, Http, Validator, ApiError, Config};
-use RideBuddy\Services\{Auth, Guard, Otp, RateLimiter, Crypto, Storage, Notify};
+use RideBuddy\Services\{Auth, Guard, Otp, RateLimiter, Crypto, Storage, Notify, ChildLogin};
 
 final class ChildrenController {
   private static function rosterRow(int $schoolId, string $ref): ?array {
@@ -13,12 +13,35 @@ final class ChildrenController {
     if (!$g) throw new ApiError(404, 'not_found', 'Child not found.');
     return $g;
   }
+  private static function ensureDependentUser(int $parentId, array $child, ?string $phone = null, string $verificationStatus = 'Verified'): int {
+    $existing = Db::one('SELECT ChildID FROM dependentUsers WHERE student_profile_id = ?', [(int)$child['id']]);
+    if ($existing) return (int)$existing['ChildID'];
+    return Db::insert('INSERT INTO dependentUsers (ParentID, student_profile_id, full_name, phone, birth_date, grade, school_id, VerificationStatus) VALUES (?,?,?,?,?,?,?,?)',
+      [$parentId, (int)$child['id'], $child['full_name'], $phone, $child['birth_date'], $child['grade'] ?: null, $child['school_id'] ? (int)$child['school_id'] : null, $verificationStatus]);
+  }
+  private static function issueLoginCode(int $childId): string {
+    Db::run('DELETE FROM connectChildOTP WHERE expires_at <= NOW()');
+    Db::run('DELETE FROM connectChildOTP WHERE ChildID = ?', [$childId]);
+    for ($i = 0; $i < 10; $i++) {
+      $code = ChildLogin::newCode();
+      try {
+        Db::run('INSERT INTO connectChildOTP (ChildID, OTP, expires_at) VALUES (?,?, NOW() + INTERVAL 10 MINUTE)',
+          [$childId, ChildLogin::codeHash($code)]);
+        return $code;
+      } catch (\PDOException $e) {
+        if (($e->errorInfo[1] ?? null) !== 1062) throw $e;
+      }
+    }
+    throw new ApiError(503, 'code_unavailable', 'Could not create a child login code. Please try again.');
+  }
 
   /** GET /children */
   public static function index(): void {
     $u = Auth::requireUser(); Guard::parent($u);
-    $rows = Db::all("SELECT sp.id, sp.full_name, sp.birth_date, sp.grade, sp.user_id, sc.id school_id, sc.name school_name, g.status, g.proof_method, g.decision_note, g.student_visibility
+    $rows = Db::all("SELECT sp.id, sp.full_name, sp.birth_date, sp.grade, sp.user_id, sc.id school_id, sc.name school_name, g.status, g.proof_method, g.decision_note, g.student_visibility,
+                            du.phone, COALESCE(du.VerificationStatus, 'Verified') verification_status
                      FROM guardianships g JOIN student_profiles sp ON sp.id = g.student_profile_id LEFT JOIN schools sc ON sc.id = sp.school_id
+                     LEFT JOIN dependentUsers du ON du.student_profile_id = sp.id
                      WHERE g.parent_user_id = ? AND g.status IN ('pending','approved','rejected') AND (g.proof_method <> 'adult_student_link' OR g.status <> 'approved' OR g.student_visibility = 1)
                      ORDER BY sp.full_name", [$u['id']]);
     foreach ($rows as &$r) { $r['is_minor'] = Auth::ageOn($r['birth_date']) < 18; $r['has_account'] = $r['user_id'] !== null; unset($r['birth_date'], $r['user_id'], $r['student_visibility']); }
@@ -28,20 +51,43 @@ final class ChildrenController {
   /** POST /children */
   public static function add(): void {
     $u = Auth::requireUser(); Guard::parent($u); Guard::consent((int)$u['id'], 'child_data');
-    $in = Http::body(); $v = new Validator($in);
-    $name = $v->str('full_name', 2, 120, 'Enter your child\'s full name.'); $birth = $v->birthDate(); $grade = $v->str('grade', 0, 30, 'Grade is too long.');
+    $in = $_POST ?: Http::body(); $v = new Validator($in);
+    $name = $v->str('full_name', 2, 120, 'Enter your child\'s full name.'); $birth = $v->birthDate('birth_date', 'Enter your child\'s date of birth.'); $grade = $v->str('grade', 0, 30, 'Grade is too long.');
+    $phone = $v->phone('phone', true);
     $sid = (int)($in['school_id'] ?? 0);
     if (!Db::one('SELECT 1 FROM schools WHERE id = ?', [$sid])) $v->fail('school_id', 'Choose a school from the list.');
     $v->check();
     $age = Auth::ageOn($birth);
     if ($age >= 18) throw new ApiError(422, 'validation_failed', 'Children 18 or older sign up with their own student account.', ['birth_date' => 'Must be under 18.']);
     if ($age < 3) throw new ApiError(422, 'validation_failed', 'Please check the date of birth.', ['birth_date' => 'Too young for school.']);
-    $id = Db::tx(function () use ($u, $name, $birth, $sid, $grade) {
+    $created = Db::tx(function () use ($u, $name, $birth, $sid, $grade, $phone) {
       $cid = Db::insert('INSERT INTO student_profiles (full_name, birth_date, school_id, grade, school_proof_status) VALUES (?,?,?,?, "none")', [$name, $birth, $sid, $grade ?: null]);
-      Db::run("INSERT INTO guardianships (parent_user_id, student_profile_id, proof_method, status) VALUES (?,?, 'document', 'pending')", [$u['id'], $cid]);
-      return $cid;
+      Db::insert("INSERT INTO guardianships (parent_user_id, student_profile_id, proof_method, status) VALUES (?,?, 'document', 'pending')", [$u['id'], $cid]);
+      $child = ['id' => $cid, 'full_name' => $name, 'birth_date' => $birth, 'grade' => $grade, 'school_id' => $sid];
+      $childId = self::ensureDependentUser((int)$u['id'], $child, $phone ?: null, 'Pending');
+      return ['id' => $cid, 'otp' => self::issueLoginCode($childId)];
     });
-    Http::json(['id' => $id, 'status' => 'pending', 'next' => 'prove_guardianship'], 201);
+    Http::json(['id' => $created['id'], 'status' => 'pending', 'next' => 'prove_guardianship', 'otp' => $created['otp'], 'expires_in_seconds' => 600], 201);
+  }
+
+  /** POST /children/{id}/login-code */
+  public static function loginCode(array $p): void {
+    $u = Auth::requireUser(); Guard::parent($u);
+    $link = self::myLink((int)$u['id'], (int)$p['id']);
+    if (!in_array($link['status'], ['pending', 'approved'], true)) throw new ApiError(403, 'not_guardian', 'This child login is not available.');
+    if ($link['proof_method'] === 'adult_student_link' && !(int)$link['student_visibility']) throw new ApiError(403, 'not_guardian', 'This child login is not available.');
+    $owner = Db::one('SELECT ParentID FROM dependentUsers WHERE student_profile_id = ?', [(int)$link['student_profile_id']]);
+    if ($owner && (int)$owner['ParentID'] !== (int)$u['id'] && $link['status'] !== 'approved') {
+      throw new ApiError(403, 'not_guardian', 'Only the parent who added this child can issue a login code until guardianship is approved.');
+    }
+    $result = Db::tx(function () use ($u, $link) {
+      $child = Db::one('SELECT * FROM student_profiles WHERE id = ? FOR UPDATE', [(int)$link['student_profile_id']]);
+      if (!$child) throw new ApiError(404, 'not_found', 'Child not found.');
+      if (Auth::ageOn($child['birth_date']) >= 18) throw new ApiError(409, 'not_a_dependent', 'Only a child under 18 can use a parent-issued login code.');
+      $childId = self::ensureDependentUser((int)$u['id'], $child);
+      return self::issueLoginCode($childId);
+    });
+    Http::json(['otp' => $result, 'expires_in_seconds' => 600]);
   }
 
   /** POST /children/{id}/guardian/school-otp/request {student_ref} */
@@ -70,6 +116,7 @@ final class ChildrenController {
     Db::tx(function () use ($g) {
       Db::run("UPDATE guardianships SET status='approved', proof_method='school_otp', decided_at=NOW() WHERE id=?", [$g['id']]);
       Db::run("UPDATE student_profiles SET school_proof_status='approved' WHERE id=?", [$g['student_profile_id']]);
+      Db::run("UPDATE dependentUsers SET VerificationStatus='Verified' WHERE student_profile_id=?", [$g['student_profile_id']]);
     });
     Http::json(['status' => 'approved']);
   }
@@ -82,9 +129,12 @@ final class ChildrenController {
     if (empty($_FILES['document'])) throw new ApiError(422, 'validation_failed', 'Add a school ID or enrolment letter.', ['document' => 'Required.']);
     $file = Storage::saveUpload($_FILES['document']);
     Db::tx(function () use ($g, $file) {
-      foreach (Db::all('SELECT id, storage_name FROM verification_documents WHERE guardianship_id = ? AND deleted_at IS NULL', [$g['id']]) as $d) { Storage::delete($d['storage_name']); Db::run('UPDATE verification_documents SET deleted_at = NOW() WHERE id = ?', [$d['id']]); }
+      foreach (Db::all('SELECT id, storage_name FROM verification_documents WHERE guardianship_id = ? AND deleted_at IS NULL', [$g['id']]) as $d) {
+        Storage::delete($d['storage_name']); Db::run('UPDATE verification_documents SET deleted_at = NOW() WHERE id = ?', [$d['id']]);
+      }
       Db::run("UPDATE guardianships SET proof_method='document', status='pending', decision_note=NULL, assigned_staff_id=NULL WHERE id=?", [$g['id']]);
       Db::run("UPDATE student_profiles SET school_proof_status='pending' WHERE id=?", [$g['student_profile_id']]);
+      Db::run("UPDATE dependentUsers SET VerificationStatus='Pending' WHERE student_profile_id=?", [$g['student_profile_id']]);
       Db::run('INSERT INTO verification_documents (guardianship_id, storage_name, mime, size_bytes, delete_after) VALUES (?,?,?,?, CURDATE() + INTERVAL ? DAY)', [$g['id'], $file['name'], $file['mime'], $file['size'], (int)Config::get('retention.documents_days', 30)]);
     });
     Http::json(['status' => 'pending'], 201);
@@ -106,20 +156,6 @@ final class ChildrenController {
     $u = Auth::requireUser(); Guard::guardianOf((int)$u['id'], (int)$p['id']);
     Db::run('UPDATE authorized_collectors SET active = 0 WHERE id = ? AND student_profile_id = ?', [(int)$p['cid'], (int)$p['id']]);
     Http::json(['removed' => true]);
-  }
-
-  /** POST /children/{id}/account {phone, password} – a login for a minor, controlled by the guardian. */
-  public static function createChildAccount(array $p): void {
-    $u = Auth::requireUser(); Guard::parent($u);
-    $c = Guard::guardianOf((int)$u['id'], (int)$p['id']);
-    if ($c['user_id']) throw new ApiError(409, 'exists', 'This child already has a login.');
-    $in = Http::body(); $v = new Validator($in); $ph = $v->phone(); $pw = $v->password(); $v->check();
-    if (Db::one('SELECT 1 FROM users WHERE phone = ?', [$ph])) throw new ApiError(409, 'phone_taken', 'That phone number is already used by another account.');
-    Db::tx(function () use ($c, $ph, $pw) {
-      $uid = Db::insert("INSERT INTO users (account_type, full_name, phone, password_hash, birth_date, birth_date_source) VALUES ('student',?,?,?,?, 'typed')", [$c['full_name'], $ph, password_hash($pw, PASSWORD_DEFAULT), $c['birth_date']]);
-      Db::run('UPDATE student_profiles SET user_id = ? WHERE id = ?', [$uid, $c['id']]);
-    });
-    Http::json(['created' => true, 'note' => 'Your child confirms their phone with a code the first time they log in.'], 201);
   }
 
   // ----- Adult student ↔ parent link -----

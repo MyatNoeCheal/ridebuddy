@@ -83,7 +83,7 @@ final class TripController {
   private static function homeFor(int $cid, array $child): never {
     $m = Db::one("SELECT m.group_id, g.name, g.departure_time, g.status, g.school_id FROM group_members m JOIN ride_groups g ON g.id = m.group_id WHERE m.student_profile_id = ? AND m.status='active' AND g.status <> 'closed' LIMIT 1", [$cid]);
     $school = $child['school_id'] ? Db::one('SELECT name, lat, lng FROM schools WHERE id = ?', [$child['school_id']]) : null;
-    $out = ['child' => ['id' => (int)$cid, 'name' => Names::first($child['full_name'])], 'school' => $school, 'group' => null, 'driver' => null, 'trip' => null, 'next_run' => null];
+    $out = ['child' => ['id' => (int)$cid, 'name' => Names::full($child['full_name'])], 'school' => $school, 'group' => null, 'driver' => null, 'trip' => null, 'next_run' => null];
     if ($m) {
       $out['group'] = ['id' => (int)$m['group_id'], 'name' => $m['name'], 'departure_time' => substr($m['departure_time'], 0, 5)];
       $rota = Db::one("SELECT r.run_date, r.driver_user_id, u.full_name, v.make, v.model, v.colour, v.plate_display FROM driver_rota r JOIN users u ON u.id = r.driver_user_id
@@ -91,7 +91,7 @@ final class TripController {
                        WHERE r.group_id = ? AND r.run_date >= CURDATE() AND r.direction='to_school' AND r.status IN ('scheduled','swapped') ORDER BY r.run_date LIMIT 1", [$m['group_id']]);
       if ($rota) {
         $out['next_run'] = $rota['run_date'];
-        $out['driver'] = ['id' => (int)$rota['driver_user_id'], 'name' => Names::short($rota['full_name']), 'vehicle' => trim(($rota['colour'] ? $rota['colour'] . ' ' : '') . $rota['make'] . ' ' . $rota['model']), 'plate' => $rota['plate_display'],
+        $out['driver'] = ['id' => (int)$rota['driver_user_id'], 'name' => Names::full($rota['full_name']), 'vehicle' => trim(($rota['colour'] ? $rota['colour'] . ' ' : '') . $rota['make'] . ' ' . $rota['model']), 'plate' => $rota['plate_display'],
           'verified' => Eligibility::driverEligible((int)$rota['driver_user_id'])['eligible']];
       }
       $t = Db::one("SELECT * FROM trips WHERE group_id = ? AND status IN ('live') OR (group_id = ? AND status = 'completed' AND DATE(ended_at) = CURDATE()) ORDER BY id DESC LIMIT 1", [$m['group_id'], $m['group_id']]);
@@ -144,8 +144,8 @@ final class TripController {
       if ($bad) throw $bad;
     }
     Db::run('INSERT INTO trip_checkins (trip_id, student_profile_id, event) VALUES (?,?,?)', [$t['id'], $cid, $ev]);
-    $drv = Db::one('SELECT full_name FROM users WHERE id = ?', [$me]); $name = Names::first($kid['full_name']);
-    $msg = ['boarded' => "$name was picked up by " . Names::short($drv['full_name']) . '.', 'checkpoint' => "$name is on the way to school.", 'dropped_off' => "$name was dropped off at school."][$ev];
+    $drv = Db::one('SELECT full_name FROM users WHERE id = ?', [$me]); $name = Names::full($kid['full_name']);
+    $msg = ['boarded' => "$name was picked up by " . Names::full($drv['full_name']) . '.', 'checkpoint' => "$name is on the way to school.", 'dropped_off' => "$name was dropped off at school."][$ev];
     Notify::many(TripAccess::guardians($cid), 'trip_' . $ev, $msg, '/home');
     $left = (int)Db::one("SELECT COUNT(*) c FROM group_members m WHERE m.group_id = ? AND m.status='active'
         AND COALESCE((SELECT status FROM daily_status d WHERE d.group_id = m.group_id AND d.run_date = CURDATE() AND d.student_profile_id = m.student_profile_id),'') <> 'absent'
@@ -164,14 +164,14 @@ final class TripController {
     $parents = self::parentsOf((int)$t['group_id']);
     if ($act === 'sos') {
       $rid = Db::insert("INSERT INTO reports (reporter_user_id, subject_user_id, trip_id, category, details) VALUES (?,?,?, 'safety', ?)", [$me, (int)$t['driver_user_id'] === $me ? null : $t['driver_user_id'], $t['id'], 'SOS pressed during a live trip. ' . mb_substr((string)($in['details'] ?? ''), 0, 400)]);
-      Notify::many(array_diff($parents, [$me]), 'sos', 'SOS: ' . Names::short($u['full_name']) . ' pressed the safety button on a live trip.', '/home');
+      Notify::many(array_diff($parents, [$me]), 'sos', 'SOS: ' . Names::full($u['full_name']) . ' pressed the safety button on a live trip.', '/home');
       Http::json(['report_id' => $rid, 'message' => 'Your group has been alerted and our safety team notified.'], 201);
     }
     if (in_array($act, ['self_on_board', 'self_arrived'], true)) {
       $prof = Db::one('SELECT id, full_name FROM student_profiles WHERE user_id = ?', [$me]);
       if (!$prof || !Db::one("SELECT 1 FROM group_members WHERE group_id = ? AND student_profile_id = ? AND status='active'", [$t['group_id'], $prof['id']])) throw new ApiError(403, 'forbidden', 'This is only for students on the trip.');
       Db::run('INSERT INTO trip_checkins (trip_id, student_profile_id, event) VALUES (?,?,?)', [$t['id'], $prof['id'], $act]);
-      Notify::many(TripAccess::guardians((int)$prof['id']), 'student_' . $act, Names::first($prof['full_name']) . ($act === 'self_on_board' ? ' says they are on board.' : ' says they have arrived.'), '/home');
+      Notify::many(TripAccess::guardians((int)$prof['id']), 'student_' . $act, Names::full($prof['full_name']) . ($act === 'self_on_board' ? ' says they are on board.' : ' says they have arrived.'), '/home');
       Http::json(['ok' => true], 201);
     }
     throw new ApiError(422, 'validation_failed', 'Unknown action.');
