@@ -39,8 +39,7 @@ export default function ChatPage() {
   const { id } = useParams(); const [sp] = useSearchParams(); const to = sp.get('to'); const list = useConversations();
   return (
     <div className={`shell chat-page${id ? ' chat-page--thread' : ''}`}>
-      <h1 className="headline">{t('Chat')}</h1>
-      {id ? <><p><Link to="/chat">← {t('All conversations')}</Link></p><Thread id={id} /></> : to ? <NewRequest to={to} /> : <>
+      {id ? <Thread id={id} /> : to ? <NewRequest to={to} /> : <>
         {list.isLoading && <Skeleton h={60} />}{list.error && <ErrorState error={list.error} retry={list.refetch} />}
         {list.data?.conversations.length === 0 && <EmptyState title={t('No conversations yet')} action={<Link className="btn btn--primary" to="/find">{t('Find families')}</Link>}>{t('Message requests from verified parents show up here.')}</EmptyState>}
         <div className="card list" style={{ padding: '4px 16px' }}>{list.data?.conversations.map((c) => (

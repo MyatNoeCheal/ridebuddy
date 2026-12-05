@@ -800,7 +800,7 @@ button,input,select,textarea{outline-color:var(--blue)}
   .app__header-actions .iconbtn{width:42px;height:42px}
   .app__header-actions .iconbtn svg{width:20px;height:20px}
   .app__header-actions .dot{width:21px;height:21px;font-size:.7rem}
-  .app--map-shell .app__panel--sheet-full{top:106px;bottom:0;height:calc(100dvh - 106px);border-radius:24px 24px 0 0}
+  .app--map-shell .app__panel--sheet-full{top:auto;bottom:0;height:100dvh;border-radius:24px 24px 0 0}
   .app--map-shell .app__panel--sheet-partial{top:auto;bottom:0;height:68dvh}
   .app--map-shell .app__panel--sheet-peek{top:auto;bottom:0;height:calc(96px + env(safe-area-inset-bottom))}
 }

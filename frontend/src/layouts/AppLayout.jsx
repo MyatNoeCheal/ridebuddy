@@ -61,16 +61,22 @@ export default function AppLayout() {
   };
   const startSheetDrag = (event) => {
     const panel = event.currentTarget.closest('.app__panel');
-    const height = panel.getBoundingClientRect().height;
-    sheetDrag.current = { y: event.clientY, height };
+    const rect = panel.getBoundingClientRect();
+    const height = rect.height;
+    sheetDrag.current = { y: event.clientY, pointerOffset: event.clientY - rect.top };
     panel.style.setProperty('--app-sheet-drag-height', `${height}px`);
     setSheetDragHeight(height);
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
   };
+  const getSheetDragHeight = (clientY) => {
+    if (sheetDrag.current === null) return null;
+    const top = clientY - sheetDrag.current.pointerOffset;
+    return Math.max(96, Math.min(window.innerHeight, window.innerHeight - top));
+  };
   const moveSheetDrag = (event) => {
     if (sheetDrag.current === null) return;
-    const height = Math.max(96, Math.min(window.innerHeight, sheetDrag.current.height - (event.clientY - sheetDrag.current.y)));
+    const height = getSheetDragHeight(event.clientY);
     event.currentTarget.closest('.app__panel').style.setProperty('--app-sheet-drag-height', `${height}px`);
   };
   const finishSheetDrag = (event) => {
@@ -78,7 +84,7 @@ export default function AppLayout() {
     const distance = event.clientY - sheetDrag.current.y;
     if (Math.abs(distance) <= 12) setSheetSnap((snap) => snap === 'peek' ? 'partial' : snap === 'full' ? 'peek' : 'full');
     else {
-      const height = Math.max(96, Math.min(window.innerHeight, sheetDrag.current.height - distance));
+      const height = getSheetDragHeight(event.clientY);
       const presets = [
         { snap: 'peek', height: 96 },
         { snap: 'partial', height: window.innerHeight * .75 },
