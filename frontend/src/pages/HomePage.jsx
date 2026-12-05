@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { useHome } from '../api/hooks';
 import { api } from '../api/client';
-import { Button, EmptyState, Skeleton, ErrorState, LiveBadge, GlassCard, BottomSheet, useToast, Badge } from '../components/ui';
+import { Button, EmptyState, Skeleton, ErrorState, LiveBadge, GlassCard, BottomSheet, useToast, Badge, ActionDock } from '../components/ui';
 import ReportSheet from '../components/ReportSheet';
-import { ActionDock } from '../components/ui';
 import { t } from '../i18n';
 
 function Headline({ home }) {

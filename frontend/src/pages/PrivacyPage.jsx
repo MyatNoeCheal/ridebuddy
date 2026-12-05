@@ -1,8 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConsents } from '../api/hooks';
 import { api } from '../api/client';
 import { Button, Skeleton, useToast, ErrorState } from '../components/ui';
-import { useQuery } from '@tanstack/react-query';
 import { t } from '../i18n';
 
 const COPY = () => ({ terms: [t('Terms and privacy notice'), t('Required to use RideBuddy.')], location: [t('Location sharing'), t('Lets you set a private home area and appear online to nearby parents. Others only see rough distances.')], messaging: [t('Messaging'), t('Lets you message verified adults. Messages are deleted automatically after 30 days.')], child_data: [t('Child data'), t('Lets you add your children so we can match schools and rides. We keep only what is needed.')] });

@@ -8,9 +8,6 @@ import AppTabBar from '../components/AppTabBar';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t, useLocale } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import LanguageSwitcher from '../components/LanguageSwitcher';
-import { t } from '../i18n';
-import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 
 function MobilePanelSheet({ locationKey, onClose, reduceMotion, nested, children }) {
@@ -35,6 +32,7 @@ export default function AppLayout() {
   const locale = useLocale();
   const isMainTabPath = ['/home', '/find', '/chat', '/group', '/children'].includes(pathname);
   const [menu, setMenu] = useState(false); const [panelWidth, setPanelWidth] = useState(() => pathname.startsWith('/children') ? 380 : 600); const [windowWidth, setWindowWidth] = useState(() => window.innerWidth); const [panelNavigation, setPanelNavigation] = useState(() => Boolean(location.state?.panelNavigation || pathname.startsWith('/children/') || (window.innerWidth <= 759 && !isMainTabPath && !pathname.startsWith('/trip/')))); const [allowPanelExit, setAllowPanelExit] = useState(false); const [minimized, setMinimized] = useState(false); const [sheetSnap, setSheetSnap] = useState('peek'); const [sheetDragHeight, setSheetDragHeight] = useState(null); const sheetDrag = useRef(null); const previousLocation = useRef(location.key); const previousMobileSheet = useRef(false);
+  const [pickHome, setPickHome] = useState(false); const [pickedHome, setPickedHome] = useState(null);
   const reduceMotion = useReducedMotion();
   const isTrip = pathname.startsWith('/trip/');
   const isChildren = pathname.startsWith('/children');
@@ -95,7 +93,6 @@ export default function AppLayout() {
   useEffect(() => { if (isChildren && sheetSnapRef.current === 'peek') setSheetSnap('full'); }, [isChildren]);
   useEffect(() => { const updateWidth = () => setWindowWidth(window.innerWidth); window.addEventListener('resize', updateWidth); return () => window.removeEventListener('resize', updateWidth); }, []);
   useEffect(() => { if (!user?.is_adult) return; const h = () => api('/presence/heartbeat', { method: 'POST' }).catch(() => {}); h(); const i = setInterval(h, 60_000); return () => clearInterval(i); }, [user?.is_adult]);   // presence ~60 s (only sent if opted in)
-  const links = useMemo(() => [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')], ['/children', t('My children')]] : [])], [isParent, user?.is_adult, locale]);
   useEffect(() => {
     const onMode = (event) => { const enabled = Boolean(event.detail); setPickHome(enabled); if (!enabled) setPickedHome(null); };
     window.addEventListener('ridebuddy:home-map-mode', onMode);
@@ -105,9 +102,8 @@ export default function AppLayout() {
     setPickedHome(point);
     window.dispatchEvent(new CustomEvent('ridebuddy:home-map-picked', { detail: point }));
   };
-  const links = [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')]] : [])];
+  const links = useMemo(() => [['/home', t('Home')], ...(isParent ? [['/find', t('Find a Ride')]] : []), ...(user?.is_adult ? [['/chat', t('Chat')]] : []), ...(isParent ? [['/group', t('Group')], ['/children', t('My children')]] : [])], [isParent, user?.is_adult, locale]);
   const accountActions = <>
-    <LanguageSwitcher />
     <NotificationBell />
     <div style={{ position: 'relative' }}>
       <motion.button className="iconbtn" type="button" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}
@@ -120,8 +116,6 @@ export default function AppLayout() {
         animate={{ opacity: 1, y: 0 }}
         exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
         transition={{ duration: reduceMotion ? 0 : .18, ease: 'easeOut' }}>
-      <button className="iconbtn" aria-label={t('Profile menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></svg></button>
-      {menu && <div className="glass menu" role="menu" onClick={() => setMenu(false)}>
         <strong style={{ padding: 8, display: 'block' }}>{user?.full_name}</strong>
         <Link to="/profile" role="menuitem">{t('Profile & verification')}</Link>
         {isParent && <Link to="/children" role="menuitem">{t('My children')}</Link>}
@@ -135,7 +129,7 @@ export default function AppLayout() {
   const pageOutlet = <Outlet context={{ nestedPanelNavigation }} />;
   return (
     <div className={`app${isTrip ? '' : ' app--map-shell'}`}>
-      {!isTrip && <MapView className="app__map" />}
+      {!isTrip && <MapView className="app__map" pickHome={pickHome} home={pickedHome} onPickHome={handleHomeMapPick} />}
       {!isTrip && !accountActionsInPanel && <div className="app__account-actions">{accountActions}</div>}
       <div className={isTrip ? undefined : `app__panel${minimized ? ' app__panel--minimized' : ''}${sheetDragHeight === null ? '' : ' app__panel--sheet-dragging'} app__panel--sheet-${sheetSnap}`} style={isTrip ? undefined : { '--app-panel-width': `${panelWidth}px`, ...(sheetDragHeight === null ? {} : { '--app-sheet-drag-height': `${sheetDragHeight}px` }) }}>
         {!isTrip && <button className="app__grip" type="button" aria-label={t(sheetSnap === 'full' ? 'Collapse sheet' : 'Expand sheet')} aria-expanded={sheetSnap === 'full'}

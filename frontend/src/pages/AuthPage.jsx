@@ -68,7 +68,6 @@ export default function AuthPage() {
         <form className="auth__box" onSubmit={submit} noValidate>
           <div className="auth__locale"><LanguageSwitcher /></div>
           {showTabs && <h2 className="auth__section-title">{t('auth.adult.heading')}</h2>}
-          <div className="language-switcher-row"><LanguageSwitcher /></div>
           {showTabs && (
             <div className="tabs" role="tablist">
               <motion.span

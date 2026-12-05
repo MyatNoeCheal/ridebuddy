@@ -1,9 +1,8 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useMatches, useOpenGroups } from '../api/hooks';
 import { api } from '../api/client';
 import { Badge, Button, ChildChip, EmptyState, Skeleton, ErrorState, UserCard, useToast } from '../components/ui';
-import { Link } from 'react-router-dom';
 import { t } from '../i18n';
 import { useQueryClient } from '@tanstack/react-query';
 

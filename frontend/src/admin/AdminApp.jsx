@@ -5,7 +5,6 @@ import { api, apiBlob, adminTokenStore, setUnauthorizedHandler } from '../api/cl
 import { useAdminOverview, useAdminQueue, useAdminCase } from '../api/hooks';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { t } from '../i18n';
-import LanguageSwitcher from '../components/LanguageSwitcher';
 
 const S = (p) => ({ ...p, admin: true });
 function Login({ onIn }) {
